@@ -1,0 +1,146 @@
+.today-workbook {
+  --sheet-ink: var(--ist-color-text, #17293d);
+  --sheet-muted: var(--ist-color-text-muted, #52616d);
+  --sheet-rule: var(--ist-color-border, #d8dfdb);
+  --sheet-rust: var(--ist-color-accent, #a44525);
+  color: var(--sheet-ink);
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.today-workbook :is(h1, h2, h3, p, a, span, strong) { overflow-wrap: anywhere; }
+.today-workbook :is(h1, h2, h3) { text-wrap: initial; }
+.today-workbook time { font-variant-numeric: tabular-nums; }
+.today-masthead, .today-section-head, .today-calendar-heading, .today-focus-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.today-masthead { align-items: end; margin-bottom: clamp(18px, 2.2vw, 32px); }
+.today-workbook .today-masthead h1 { margin: 3px 0 0; font-size: clamp(2.35rem, 4.1vw, 3.5rem); letter-spacing: -.065em; line-height: 1.05; }
+.today-date { margin: 0; color: var(--sheet-muted); font-size: .9rem; }
+.today-date::first-letter { text-transform: uppercase; }
+.today-group { display: grid; text-decoration: none; font-size: .86rem; line-height: 1.55; text-align: right; }
+.today-group span { color: var(--sheet-muted); }
+.today-group:hover strong { text-decoration: underline; }
+.today-spread, .today-index { display: grid; grid-template-columns: minmax(0, 1.95fr) minmax(225px, 1fr); gap: clamp(18px, 2.3vw, 32px); }
+.today-spread { align-items: stretch; }
+.today-focus {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  padding: clamp(22px, 3vw, 36px);
+  background: #f8f2e6;
+  border: 1px solid #e3d8c5;
+  border-radius: 8px;
+}
+.today-focus::before {
+  content: '';
+  position: absolute;
+  top: -1px; right: clamp(20px, 3vw, 36px);
+  width: 16px; height: 24px;
+  background: var(--sheet-rust);
+  clip-path: polygon(0 0,100% 0,100% 100%,50% 77%,0 100%);
+}
+.today-focus-meta { flex-wrap: wrap; justify-content: start; padding-right: 16px; }
+.today-kicker { color: #924023; font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .105em; }
+.today-status, .today-due.is-overdue { color: #85451e; font-weight: 700; }
+.today-status { border: 1px solid #cbab8a; border-radius: 4px; padding: 1px 7px; font-size: .78rem; }
+.today-workbook .today-focus h2 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 500; font-size: clamp(2rem, 4.2vw, 3.45rem); line-height: 1.07;
+  letter-spacing: -.043em; margin: 13px 0 10px;
+}
+.today-instruction { margin: 0; max-width: 55ch; color: #3d4953; font-size: 1rem; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.today-due { color: var(--sheet-muted); font-size: .84rem; margin: 12px 0 0; }
+.today-focus-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding-top: 22px; margin-top: auto; }
+.today-workbook .today-primary { gap: 16px; border-radius: 6px; }
+.today-arrow { font-size: 1.18em; line-height: 1; font-family: system-ui, sans-serif; }
+.today-link, .today-calendar-heading a, .today-section-head > a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--ist-color-brand, #163f5b); text-decoration: none; font-size: .88rem; font-weight: 650; }
+.today-link:hover, .today-section-head > a:hover { text-decoration: underline; }
+.today-calendar {
+  display: flex; flex-direction: column;
+  background: var(--ist-color-brand, #163f5b); color: white;
+  border-radius: 8px; padding: 15px clamp(18px, 2.1vw, 30px) 24px;
+}
+.today-calendar-heading { border-bottom: 1px solid #5c7589; margin-bottom: 12px; }
+.today-workbook .today-calendar-heading h2 { margin: 0; font-size: .95rem; line-height: 1.35; letter-spacing: -.01em; font-weight: 600; color: white; }
+.today-calendar-heading a { color: white; padding: 0 9px; margin-right: -9px; }
+.today-calendar a:focus-visible { outline-color: white; }
+.today-calendar-date { display: flex; align-items: center; gap: 14px; margin-bottom: 15px; }
+.today-calendar-number { font: 500 clamp(3.1rem, 5.4vw, 4.3rem)/.96 Georgia, serif; letter-spacing: -.06em; }
+.today-calendar-date p { display: grid; margin: 0; line-height: 1.4; font-weight: 650; }
+.today-calendar-date p::first-letter { text-transform: uppercase; }
+.today-calendar-date small, .today-calendar-context { color: #d1dee5; font-size: .84rem; font-weight: 400; }
+.today-workbook .today-calendar h3 { margin: auto 0 0; font-size: 1.18rem; line-height: 1.25; letter-spacing: -.025em; color: white; }
+.today-calendar-context { margin: 5px 0 0; }
+.today-index { margin-top: clamp(22px, 3vw, 40px); align-items: start; }
+.today-section-head { border-bottom: 1px solid var(--sheet-rule); padding-bottom: 6px; }
+.today-workbook .today-section-head h2 { font-size: clamp(1.12rem, 1.9vw, 1.48rem); line-height: 1.25; letter-spacing: -.035em; margin: 0; }
+.today-section-head > a { flex-shrink: 0; }
+.today-section-head > a:has(> .today-arrow:only-child) { justify-content: center; min-width: 44px; margin-right: -8px; }
+.today-materials { margin: 0; padding: 0; list-style: none; }
+.today-materials li { border-bottom: 1px solid var(--sheet-rule); }
+.today-materials a {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center;
+  gap: clamp(8px, 1.5vw, 20px); padding: 13px 2px; text-decoration: none;
+}
+.today-materials a:hover strong { text-decoration: underline; text-underline-offset: .18em; }
+.today-materials time { color: var(--sheet-muted); font-size: .81rem; }
+.today-materials .today-arrow { color: var(--sheet-muted); }
+.today-material-copy { display: grid; gap: 1px; line-height: 1.35; }
+.today-material-copy small { color: var(--sheet-muted); font-size: .78rem; }
+.today-file { display: grid; place-items: center; width: 38px; height: 44px; background: #efede5; border-radius: 4px; }
+.today-file i {
+  position: relative; width: 17px; height: 21px; border: 1.5px solid #7b6953; border-radius: 1px;
+}
+.today-file i::before, .today-file i::after { content: ''; position: absolute; left: 3px; height: 1px; background: #7b6953; }
+.today-file i::before { top: 7px; width: 9px; }
+.today-file i::after { top: 11px; width: 6px; }
+.today-news article { padding: 14px 0; border-bottom: 1px solid var(--sheet-rule); }
+.today-news article time { color: var(--sheet-muted); font-size: .78rem; }
+.today-workbook .today-news h3 { margin: 4px 0; font-size: 1.02rem; line-height: 1.42; }
+.today-news article p { margin: 0; font-size: .92rem; line-height: 1.5; color: var(--sheet-muted); white-space: pre-line; }
+.today-wallet { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; min-height: 44px; text-decoration: none; font-size: .86rem; }
+.today-wallet strong { color: var(--ist-color-coin, #8a5a00); margin-left: auto; }
+.today-wallet:hover strong { text-decoration: underline; }
+@container (max-width: 660px) {
+  .today-masthead { align-items: start; }
+  .today-group { max-width: 47%; }
+  .today-spread, .today-index { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .today-calendar { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 18px; padding: 9px 20px 15px; }
+  .today-calendar-heading { grid-column: 1/-1; margin-bottom: 10px; }
+  .today-calendar-date { grid-row: 2/4; align-self: center; margin: 0; gap: 9px; }
+  .today-calendar-number { font-size: 2.75rem; }
+  .today-calendar h3 { align-self: end; }
+  .today-calendar-context { grid-column: 2; }
+  .today-calendar-context:only-of-type:nth-child(2) { grid-column: 1/-1; }
+  .today-focus { padding: 22px; }
+  .today-side-notes { margin-top: 4px; }
+}
+@container (max-width: 395px) {
+  .today-masthead { align-items: start; flex-direction: column; gap: 8px; }
+  .today-group { display: inline; max-width: none; text-align: left; }
+  .today-group span { display: none; }
+  .today-focus { padding: 18px; }
+  .today-materials a { grid-template-columns: auto minmax(0,1fr) auto; }
+  .today-materials .today-arrow { display: none; }
+  .today-calendar { gap: 0 12px; padding-inline: 14px; }
+  .today-section-head { gap: 6px; }
+}
+
+.today-calendar-slot { margin: 8px 0; color: #d1dee5; }
+.today-calendar-slot::first-letter { text-transform: uppercase; }
+.today-calendar-slot + time { margin: 4px 0 8px; }
+
+@container (max-width: 660px) {
+  .today-calendar:has(.today-calendar-slot) { display: flex; }
+  .today-calendar-slot { margin: 2px 0 6px; }
+  .today-calendar-slot + time { font-size: 2.8rem; }
+}
+
+@media (max-width: 1023px) {
+  .today-materials a { scroll-margin-block: 12px calc(80px + env(safe-area-inset-bottom)); }
+}
