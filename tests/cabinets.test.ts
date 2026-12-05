@@ -1,0 +1,86 @@
+import 'fake-indexeddb/auto'
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createCabinetStore } from '../src/cabinets/store.ts'
+
+test('published materials persist and are visible only to their group', async () => {
+  const name = 'materials-test'
+  const store = createCabinetStore(name)
+  await assert.rejects(store.run('teacher', {
+    type: 'material', groupId: 'other-group', title: 'Чужая запись', body: 'Текст', category: 'Reading',
+  }), /группа недоступна/i)
+  await assert.rejects(store.run('student', {
+    type: 'material', groupId: 'evening', title: 'Чужая роль', body: 'Текст', category: 'Reading',
+  }), /недоступно/i)
+  await store.run('teacher', {
+    type: 'material', groupId: 'evening', title: 'Новая подсказка', body: 'Найдите синоним.', category: 'Reading',
+  })
+  await store.close()
+  const reopened = createCabinetStore(name)
+  const view = await reopened.read('student')
+  assert.ok(view.materials.some(item => item.title === 'Новая подсказка'))
+  assert.ok(view.materials.every(item => item.groupId === 'evening'))
+  await reopened.reset('manager')
+  assert.ok(!(await reopened.read('student')).materials.some(item => item.title === 'Новая подсказка'))
+  await reopened.close()
+})
+
+test('homework moves from assignment through submission to teacher feedback', async () => {
+  const store = createCabinetStore('homework-test')
+  await store.run('teacher', { type: 'homework', groupId: 'evening', title: 'Writing task', body: 'Напишите абзац.', dueAt: '2030-08-10T12:00:00Z' })
+  const task = (await store.read('student')).homework.find(item => item.title === 'Writing task')!
+  await store.run('student', { type: 'submit', homeworkId: task.id, body: 'My answer.' })
+  const submission = (await store.read('teacher')).submissions.find(item => item.homeworkId === task.id)!
+  await store.run('teacher', { type: 'review', submissionId: submission.id, feedback: 'Добавьте пример.', result: 'revise' })
+  assert.equal((await store.read('student')).submissions.find(item => item.id === submission.id)?.feedback, 'Добавьте пример.')
+  await store.run('student', { type: 'submit', homeworkId: task.id, body: 'My revised answer.' })
+  await store.run('teacher', { type: 'review', submissionId: submission.id, feedback: 'Пример на месте.', result: 'accepted' })
+  await assert.rejects(store.run('student', { type: 'submit', homeworkId: task.id, body: 'Already accepted.' }), /уже принят/i)
+  await store.close()
+})
+
+test('coin writes are atomic, scoped and idempotent under concurrent retries', async () => {
+  const store = createCabinetStore('coins-test')
+  const command = { type: 'coin', id: 'test-award', studentId: 'ayan', delta: 10, reason: 'Практика' } as const
+  await Promise.all([store.run('teacher', command), store.run('teacher', command)])
+  const manager = await store.read('manager')
+  assert.equal(manager.coins.filter(entry => entry.id === 'test-award').length, 1)
+  assert.equal(manager.coins.filter(entry => entry.studentId === 'ayan').reduce((total, entry) => total + entry.delta, 0), 50)
+  await assert.rejects(store.run('teacher', { ...command, id: 'debit', delta: -1 }), /начислять/i)
+  await assert.rejects(store.run('manager', { ...command, id: 'overspend', delta: -51 }), /недостаточно/i)
+  await assert.rejects(store.run('manager', { ...command, id: 'outside', studentId: 'other-student' }), /ученик недоступен/i)
+  await Promise.all([store.run('manager', { type: 'redeem', id: 'redeem', studentId: 'ayan', rewardId: 'bookmark' }), store.run('manager', { type: 'redeem', id: 'redeem', studentId: 'ayan', rewardId: 'bookmark' })])
+  const entries = (await store.read('student')).coins
+  assert.equal(entries.reduce((total, entry) => total + entry.delta, 0), 30)
+  assert.equal(entries.filter(entry => entry.id === 'redeem').length, 1)
+  await store.close()
+})
+
+test('concurrent different withdrawals cannot both spend the same balance', async () => {
+  const first = createCabinetStore('concurrent-debit-test')
+  const second = createCabinetStore('concurrent-debit-test')
+  const request = { type: 'coin', studentId: 'ayan', delta: -30, reason: 'Ручное списание' } as const
+  const results = await Promise.allSettled([
+    first.run('manager', { ...request, id: 'first-debit' }),
+    second.run('manager', { ...request, id: 'second-debit' }),
+  ])
+  assert.equal(results.filter(result => result.status === 'fulfilled').length, 1)
+  assert.equal((await first.read('student')).coins.reduce((balance, item) => balance + item.delta, 0), 10)
+  await first.close()
+  await second.close()
+})
+
+test('manager scheduling, attendance and group announcements are shared across roles', async () => {
+  const store = createCabinetStore('organisation-test')
+  await store.run('manager', { type: 'group', title: 'Утренняя группа', teacherId: 'mira', courseId: 'pre-ielts', level: 'B2' })
+  const group = (await store.read('manager')).groups.find(item => item.title === 'Утренняя группа')!
+  await store.run('manager', { type: 'student', id: 'ayan', name: 'Аян Садыков', groupId: group.id, status: 'active' })
+  await store.run('manager', { type: 'lesson', groupId: group.id, title: 'Reading practice', body: '', startsAt: '2030-08-10T12:00:00Z', status: 'scheduled' })
+  const lesson = (await store.read('student')).lessons.find(item => item.title === 'Reading practice')!
+  assert.ok((await store.read('teacher')).lessons.some(item => item.id === lesson.id))
+  await store.run('teacher', { type: 'attendance', lessonId: lesson.id, marks: [{ studentId: 'ayan', status: 'present' }] })
+  assert.ok((await store.read('manager')).attendance.some(mark => mark.lessonId === lesson.id && mark.studentId === 'ayan'))
+  await store.run('teacher', { type: 'announcement', groupId: group.id, title: 'Повторяем Reading', body: 'Прочитайте памятку.' })
+  assert.ok((await store.read('student')).announcements.some(item => item.title === 'Повторяем Reading'))
+  await store.close()
+})

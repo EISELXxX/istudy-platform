@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
+import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router'
 import { Home } from './Home'
 import { Brand, Footer, Page } from './layout'
 import { cabinetPath, canOpenCabinet, roleContent, roleFromPath, roles, type Role } from './roles'
+import { Workspace } from './cabinets/Workspace'
 
 const roleKey = 'istudy-demo-role'
 
@@ -35,7 +36,7 @@ export function App() {
       <Routes>
         <Route index element={<Home />} />
         <Route path="/login" element={<Login selectRole={changeRole} />} />
-        <Route path="/cabinet/:role" element={<CabinetRoute currentRole={role} leave={() => changeRole(null)} />} />
+        <Route path="/cabinet/:role/*" element={<CabinetRoute currentRole={role} leave={() => changeRole(null)} />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
       <Footer />
@@ -62,7 +63,7 @@ function Login({ selectRole }: { selectRole: (role: Role) => void }) {
         <section className="container interior" aria-labelledby="login-title">
           <p className="overline">Личный кабинет</p>
           <h1 id="login-title">Выберите свою роль</h1>
-          <p className="intro">Откройте демонстрационный кабинет. Для входа достаточно выбрать один из учебных профилей.</p>
+          <p className="intro">Выберите учебный профиль. Данные во всех трёх кабинетах общие для этого браузера. Вход в демо доступен без аккаунта.</p>
           <ul className="role-list">
             {roles.map((role) => (
               <li key={role}>
@@ -81,29 +82,11 @@ function Login({ selectRole }: { selectRole: (role: Role) => void }) {
 }
 
 function CabinetRoute({ currentRole, leave }: { currentRole: Role | null; leave: () => void }) {
-  const { pathname } = useLocation()
-  const requestedRole = roleFromPath(pathname)
+  const { role, '*': section = '' } = useParams()
+  const requestedRole = roleFromPath(`/cabinet/${role}`)
   if (!requestedRole) return <NotFound />
   if (!canOpenCabinet(currentRole, requestedRole)) return <Navigate to="/login" replace />
-  const content = roleContent[requestedRole]
-
-  return (
-    <>
-      <InnerHeader><button className="button button-outline" type="button" onClick={leave}>Сменить роль</button></InnerHeader>
-      <Page title={content.title}>
-        <section className="container interior" aria-labelledby="cabinet-title">
-          <p className="overline">Демопрофиль · {content.name}</p>
-          <h1 id="cabinet-title">{content.title}</h1>
-          <p className="intro">{content.description}</p>
-          <article className="workspace-panel">
-            <h2>{content.heading}</h2>
-            <p>{content.detail}</p>
-            <p className="workspace-note">Это стартовый экран кабинета. Здесь появятся инструменты для вашей роли.</p>
-          </article>
-        </section>
-      </Page>
-    </>
-  )
+  return <Workspace key={requestedRole} role={requestedRole} section={section} leave={leave} />
 }
 
 function NotFound() {

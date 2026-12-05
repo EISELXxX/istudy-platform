@@ -24,11 +24,15 @@ export function Page({ title, children }: { title: string; children: ReactNode }
 }
 
 export function Footer() {
+  const { pathname } = useLocation()
+
   return (
     <footer className="site-footer">
       <div className="container footer-inner">
         <Brand />
-        <p>Независимый учебный прототип. Данные в кабинетах вымышлены.</p>
+        <p>{pathname === '/'
+          ? 'Независимая демо-концепция, не официальный сайт iStudy'
+          : 'Независимый учебный прототип. Данные в кабинетах вымышлены.'}</p>
       </div>
     </footer>
   )
