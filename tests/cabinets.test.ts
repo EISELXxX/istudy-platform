@@ -84,3 +84,22 @@ test('manager scheduling, attendance and group announcements are shared across r
   assert.ok((await store.read('student')).announcements.some(item => item.title === 'Повторяем Reading'))
   await store.close()
 })
+
+test('publication receipt identifies the committed material when titles repeat', async () => {
+  const store = createCabinetStore('publication-receipt')
+  const command = { type: 'material', groupId: 'evening', category: 'Listening', title: 'Прогноз ответа' } as const
+  try {
+    const [first, second] = await Promise.all([
+      store.run('teacher', { ...command, body: 'Прочитайте вопрос.' }),
+      store.run('teacher', { ...command, body: 'Определите единицы измерения.' }),
+    ])
+    const [firstRecord, secondRecord] = [first.materials[0], second.materials[0]]
+    assert.notEqual(firstRecord.id, secondRecord.id)
+    assert.equal(firstRecord.body, 'Прочитайте вопрос.')
+    assert.equal(secondRecord.body, 'Определите единицы измерения.')
+    const student = await store.read('student')
+    assert.equal(student.materials.find(item => item.id === secondRecord.id)?.body, secondRecord.body)
+  } finally {
+    await store.close()
+  }
+})

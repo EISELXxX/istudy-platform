@@ -1,23 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, Navigate, NavLink } from 'react-router'
-import { Brand, Page } from '../layout'
+import { Link, Navigate } from 'react-router'
+import { WorkshopShell, sectionLabel } from './WorkshopShell'
+import { Today } from './Today'
 import { cabinetPath, roleContent, type Role } from '../roles'
-import { walletBalance } from './access'
 import { Announcements, AttendancePage, HomeworkPage, Library, Schedule } from './learning'
 import type { Command, View } from './model'
 import { Analytics, CoinsPage, GroupsPage, StudentsPage, TeachersPage } from './organisation'
 import { cabinetStore } from './store'
-import { ActionForm, Empty, Panel, SelectField, formatDate, groupName, submissionStatuses, upcoming, userName, valueOf, type Run } from './ui'
+import { ActionForm, Empty, Panel, SelectField, formatDate, groupName, upcoming, userName, valueOf, type Run } from './ui'
 import './workspace.css'
-
-const menus = {
-  student: [['', 'Обзор'], ['schedule', 'Расписание'], ['lessons', 'Мои уроки'], ['library', 'Библиотека'],
-    ['homework', 'Домашние задания'], ['coins', 'iCoins'], ['progress', 'Мой прогресс'], ['announcements', 'Объявления'], ['profile', 'Профиль']],
-  teacher: [['', 'Обзор'], ['groups', 'Мои группы'], ['schedule', 'Управление уроками'], ['library', 'Учебные материалы'],
-    ['homework', 'Домашние задания'], ['attendance', 'Посещаемость'], ['coins', 'iCoins'], ['announcements', 'Объявления']],
-  manager: [['', 'Обзор'], ['students', 'Ученики'], ['teachers', 'Преподаватели'], ['groups', 'Группы'], ['schedule', 'Расписание'],
-    ['coins', 'iCoins'], ['branches', 'Филиалы'], ['analytics', 'Аналитика']],
-} as const
+import './workshop.css'
 
 function url(role: Role, section = '') {
   return cabinetPath(role) + (section ? `/${section}` : '')
@@ -32,7 +24,8 @@ export function Workspace({ role, section, leave }: { role: Role; section: strin
   const [notice, setNotice] = useState('')
   const readVersion = useRef(0)
   const live = useRef(false)
-  const item = menus[role].find(([path]) => path === section)
+  const activeSection = section.startsWith('library/') ? 'library' : section
+  const label = sectionLabel(role, activeSection)
 
   useEffect(() => {
     live.current = true
@@ -63,6 +56,7 @@ export function Workspace({ role, section, leave }: { role: Role; section: strin
       setError('')
       setData(view)
     }
+    return view
   }
 
   async function reset() {
@@ -83,39 +77,22 @@ export function Workspace({ role, section, leave }: { role: Role; section: strin
     }
   }
 
-  if (!item) return <Navigate replace to={url(role)} />
-  const title = section ? item[1] : roleContent[role].title
-  return <>
-    <header className="site-header">
-      <div className="container header-inner cab-header">
-        <Brand />
-        <div className="cab-header-actions">
-          <Link to="/" className="text-link">На главную</Link>
-          <button className="button button-outline" type="button" onClick={leave}>Сменить роль</button>
-        </div>
-      </div>
-    </header>
-    <Page title={title}>
-      <div className="container cab-shell">
-        <aside className="cab-side">
-          <div className="cab-identity"><strong>{data?.actor.name ?? roleContent[role].name}</strong><p>{roleContent[role].label} · демопрофиль</p></div>
-          <nav aria-label="Разделы кабинета" className="cab-nav">
-            {menus[role].map(([path, label]) => <NavLink end to={url(role, path)} key={path}>{label}</NavLink>)}
-          </nav>
-        </aside>
-        <div className="cab-content">
-          <h1>{title}</h1>
-          {error && <div className="cab-error" role="alert"><p>{error}</p><button className="button button-outline" type="button" onClick={() => {
-            setError('')
-            setRefreshCount(count => count + 1)
-          }}>Повторить</button></div>}
-          {notice && <p role="status" className="cab-success">{notice}</p>}
-          {data ? <CabinetContent key={`${section}-${resetCount}`} section={section} data={data} run={run} reset={reset} resetting={resetting} />
-            : !error && <p role="status">Загружаем демоданные…</p>}
-        </div>
-      </div>
-    </Page>
-  </>
+  if (!label) return <Navigate replace to={url(role)} />
+  const ownHeading = activeSection === 'library' || (!section && role === 'student')
+  const title = !section && role !== 'student' ? roleContent[role].title : label
+  return <WorkshopShell role={role} data={data} section={activeSection} title={title} leave={leave}>
+    {(!ownHeading || !data) && <h1>{title}</h1>}
+    {error && <div className="cab-error" role="alert">
+      <p>{error}</p>
+      <button className="button button-outline" type="button" onClick={() => {
+        setError('')
+        setRefreshCount(count => count + 1)
+      }}>Повторить</button>
+    </div>}
+    {notice && <p role="status" className="cab-success">{notice}</p>}
+    {data ? <CabinetContent key={`${section}-${resetCount}`} section={activeSection} data={data} run={run} reset={reset} resetting={resetting} />
+      : !error && <p role="status">Загружаем демоданные…</p>}
+  </WorkshopShell>
 }
 
 function CabinetContent({ section, data, run, reset, resetting }: { section: string; data: View; run: Run; reset: () => void; resetting: boolean }) {
@@ -148,7 +125,7 @@ function CabinetContent({ section, data, run, reset, resetting }: { section: str
       <p>Этот профиль менеджера работает в пределах своего филиала.</p>
       <button className="button button-outline" type="button" onClick={reset} disabled={resetting}>{resetting ? 'Сбрасываем…' : 'Сбросить демоданные'}</button>
     </Panel>
-    default: return <Overview data={data} />
+    default: return data.actor.role === 'student' ? <Today data={data} /> : <Overview data={data} />
   }
 }
 
@@ -157,25 +134,9 @@ function Overview({ data }: { data: View }) {
   const lesson = upcoming(data)[0]
   const students = data.users.filter(user => user.role === 'student' && user.status === 'active').length
   const group = data.groups[0]
-  const task = data.homework.find(item => data.submissions.every(answer => answer.homeworkId !== item.id || answer.status === 'revise'))
-  const taskStatus = task && data.submissions.find(answer => answer.homeworkId === task.id)?.status
-
   return <>
     <p className="cab-greeting">Здравствуйте, {actor.name.split(' ')[0]}!</p>
-    {actor.role === 'student' ? <div className="cab-columns">
-      <StudentProfile data={data} />
-      <Panel title="Домашнее задание">
-        {task ? <><p>{task.title} · до {formatDate(task.dueAt)}</p>{taskStatus && <p>{submissionStatuses[taskStatus]}</p>}</>
-          : <Empty>Новых заданий к выполнению нет.</Empty>}
-        <Link className="text-link" to={url(actor.role, 'homework')}>Мои домашние задания</Link>
-      </Panel>
-      <Panel title="Мой баланс"><p className="cab-balance">{walletBalance(data, actor.id)} iCoins</p><Link className="text-link" to={url(actor.role, 'coins')}>История и награды</Link></Panel>
-      <Panel title="Материалы от преподавателя">
-        {data.materials.length ? <ul>{[...data.materials].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, actor.overviewMaterials ?? 3).map(item => <li key={item.id}>{item.title}</li>)}</ul>
-          : <Empty>Публикаций пока нет.</Empty>}
-        <Link className="text-link" to={url(actor.role, 'library')}>Открыть библиотеку</Link>
-      </Panel>
-    </div> : <Panel title={actor.role === 'manager' ? data.branches[0]?.title ?? 'Филиал' : 'Учебная работа'}>
+    <Panel title={actor.role === 'manager' ? data.branches[0]?.title ?? 'Филиал' : 'Учебная работа'}>
       <dl className="cab-stat-grid">
         <div><dt>Активные ученики</dt><dd>{students}</dd></div>
         <div><dt>Группы</dt><dd>{data.groups.length}</dd></div>
@@ -188,20 +149,15 @@ function Overview({ data }: { data: View }) {
         <Link className="text-link" to={url(actor.role, 'homework')}>Проверка заданий</Link>
       </div> : <div className="cab-links"><Link className="text-link" to={url(actor.role, 'students')}>Управление учениками</Link>
         <Link className="text-link" to={url(actor.role, 'analytics')}>Аналитика филиала</Link></div>}
-    </Panel>}
+    </Panel>
     <Panel title="Ближайшее занятие">
       {lesson ? <p>{lesson.title} · {formatDate(lesson.startsAt)} · {groupName(data, lesson.groupId)}</p> : <Empty>Предстоящих занятий пока нет.</Empty>}
       <Link className="text-link" to={url(actor.role, 'schedule')}>Открыть расписание</Link>
     </Panel>
-    {actor.role === 'student' ? <Panel title="Объявления">
-      {data.announcements.length ? data.announcements.slice(0, 3).map(item => <article className="cab-record" key={item.id}>
-        <h3>{item.title}</h3><p className="cab-text">{item.body}</p>
-      </article>) : <Empty>Объявлений пока нет.</Empty>}
-      <Link className="text-link" to={url(actor.role, 'announcements')}>Все объявления</Link>
-    </Panel> : <Panel title="Последние действия">
+    <Panel title="Последние действия">
       {data.activity.length ? <ul>{data.activity.slice(0, 5).map(item => <li key={item.id}>{item.text} · {formatDate(item.createdAt)}</li>)}</ul>
         : <Empty>Новые действия появятся здесь.</Empty>}
-    </Panel>}
+    </Panel>
     {actor.role === 'manager' && <Panel title="Последние операции iCoins">
       {[...data.coins].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 3).map(entry => <p key={entry.id}>
         {userName(data, entry.studentId)} · {entry.delta > 0 ? '+' : ''}{entry.delta} iCoins · {entry.reason}

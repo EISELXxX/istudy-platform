@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { useState } from 'react'
 import { walletBalance } from './access'
 import { demoCoinRules, levels, type Group, type Level, type Reward, type StudentStatus, type User, type View } from './model'
@@ -18,6 +19,7 @@ export function GroupsPage({ data, run }: { data: View; run: Run }) {
           <summary><strong>{group.title}</strong> <span>{group.level} · {roster.length} чел. · {userName(data, group.teacherId)}</span></summary>
           <div className="cab-detail">
             <p>{data.branches[0]?.title}</p>
+            {!manager && <Link className="text-link" to={'/cabinet/teacher/library/new?group=' + encodeURIComponent(group.id)}>Новый материал для группы</Link>}
             {roster.length ? roster.map(student => <details className="cab-item" key={student.id}>
               <summary>{student.name}</summary><div className="cab-detail">
                 <p>{student.status === 'active' ? 'Учится' : 'На паузе'} · {group.level}</p>
