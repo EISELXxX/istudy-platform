@@ -1,13 +1,33 @@
-import { useState } from 'react'
-import { categories, type Category, type Lesson, type LessonStatus, type Material, type Review, type View } from './model'
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
+import { answerPath, ReviewAnswer, ReviewQueue, Status } from './HomeworkReview'
+import { Practice } from './materials'
+export { Library } from './materials'
+import type { Lesson, LessonStatus, Material, View } from './model'
 import { ActionForm, Empty, Panel, SelectField, TextField, formatDate, groupName, groupOptions, inputDate, lessonStatuses, localDate, submissionStatuses, upcoming, userName, valueOf, type Run } from './ui'
 
+function useOpenRow(prefix: string, id: string | null) {
+  useEffect(() => {
+    if (!id) return
+    const frame = requestAnimationFrame(() => {
+      const row = document.getElementById(prefix + id)
+      if (!(row instanceof HTMLDetailsElement)) return
+      row.open = true
+      row.querySelector('summary')?.focus({ preventScroll: true })
+      row.scrollIntoView({ block: 'nearest' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [prefix, id])
+}
+
 export function Schedule({ data, run, history = false }: { data: View; run: Run; history?: boolean }) {
+  const [params] = useSearchParams()
+  useOpenRow('lesson-', params.get('lesson'))
   const upcomingLessons = upcoming(data)
   const nextIds = new Set(upcomingLessons.map(item => item.id))
   const past = data.lessons.filter(item => !nextIds.has(item.id)).sort((a, b) => b.startsAt.localeCompare(a.startsAt))
   return <>
-    {data.actor.role !== 'student' && data.groups.length > 0 && <Panel title="Добавить занятие"><LessonEditor data={data} run={run} /></Panel>}
+    {data.actor.role !== 'student' && data.groups.length > 0 && <details className="staff-creation"><summary>Добавить занятие</summary><LessonEditor data={data} run={run} /></details>}
     {!history && <Panel title="Предстоящие занятия">{upcomingLessons.length
       ? upcomingLessons.map(lesson => <LessonDetails key={lesson.id} lesson={lesson} data={data} run={run} />)
       : <Empty>Предстоящих занятий пока нет.</Empty>}</Panel>}
@@ -35,65 +55,23 @@ function LessonDetails({ lesson, data, run }: { lesson: Lesson; data: View; run:
   const group = data.groups.find(item => item.id === lesson.groupId)
   const linked = data.materials.filter(item => item.lessonId === lesson.id)
   const homework = data.homework.filter(item => item.lessonId === lesson.id)
-  return <details className="cab-item">
+  return <details className="cab-item" id={'lesson-' + lesson.id}>
     <summary><strong>{lesson.title}</strong> <span>{formatDate(lesson.startsAt)} · {lessonStatuses[lesson.status]}</span></summary>
     <div className="cab-detail">
       <p>{group?.title} · {group && userName(data, group.teacherId)}</p>
       {lesson.body && <p className="cab-text">{lesson.body}</p>}
       {linked.map(material => <MaterialItem key={material.id} data={data} material={material} run={run} />)}
       {homework.map(item => <p key={item.id}><strong>Задание · {item.title}</strong> · до {formatDate(item.dueAt)}<br />{item.body}</p>)}
+      {data.actor.role === 'teacher' && (lesson.status === 'scheduled' || lesson.status === 'completed') &&
+        <Link className="text-link" to={`/cabinet/teacher/library/new?lesson=${encodeURIComponent(lesson.id)}`}>Опубликовать материал к занятию</Link>}
       {data.actor.role !== 'student' && <LessonEditor data={data} run={run} lesson={lesson} />}
     </div>
   </details>
 }
 
-export function Library({ data, run }: { data: View; run: Run }) {
-  const [query, setQuery] = useState('')
-  const [category, setCategory] = useState('')
-  const [level, setLevel] = useState('')
-  const visible = data.materials.filter(material =>
-    (!category || material.category === category)
-    && (!level || data.groups.some(group => group.id === material.groupId && group.level === level))
-    && `${material.title} ${material.body} ${material.category}`.toLowerCase().includes(query.trim().toLowerCase()),
-  ).sort((left, right) => right.publishedAt.localeCompare(left.publishedAt))
-  const allLevels = [...new Set(data.groups.map(group => group.level))]
-
-  return <>
-    {data.actor.role === 'teacher' && data.groups.length > 0 && <Panel title="Новый материал"><MaterialEditor data={data} run={run} /></Panel>}
-    <Panel title="Опубликованные материалы">
-      <div className="cab-filter">
-        <label className="cab-field">Поиск материалов<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
-        <label className="cab-field">Категория<select value={category} onChange={event => setCategory(event.target.value)}>
-          <option value="">Все категории</option>{categories.map(item => <option key={item}>{item}</option>)}
-        </select></label>
-        <label className="cab-field">Уровень<select value={level} onChange={event => setLevel(event.target.value)}>
-          <option value="">Все уровни</option>{allLevels.map(item => <option key={item}>{item}</option>)}
-        </select></label>
-      </div>
-      {visible.length ? visible.map(material => <MaterialItem key={material.id} data={data} material={material} run={run} />)
-        : <Empty>Материалов по этому запросу пока нет.</Empty>}
-    </Panel>
-  </>
-}
-
 function LessonSelect({ data, groupId, initial }: { data: View; groupId: string; initial?: string }) {
   return <SelectField key={groupId} name="lesson" label="Привязать к занятию" optional="Без привязки"
     options={data.lessons.filter(item => item.groupId === groupId && (item.status === 'scheduled' || item.status === 'completed')).map(item => [item.id, item.title])} initial={initial} />
-}
-
-function MaterialEditor({ data, run, material, duplicate = false }: { data: View; run: Run; material?: Material; duplicate?: boolean }) {
-  const [group, setGroup] = useState(material?.groupId ?? data.groups[0]?.id ?? '')
-  return <ActionForm run={run} clear={!material} button={duplicate ? 'Опубликовать копию' : material ? 'Сохранить материал' : 'Опубликовать материал'}
-    command={form => ({ type: 'material', id: duplicate ? undefined : material?.id, groupId: group, title: valueOf(form, 'title'), body: valueOf(form, 'body'),
-      category: valueOf(form, 'category') as Category, lessonId: valueOf(form, 'lesson') || undefined })}>
-    <label className="cab-field">Группа получателей<select value={group} onChange={event => setGroup(event.target.value)} required>
-      {data.groups.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
-    </select></label>
-    <TextField name="title" label="Название материала" initial={material?.title} />
-    <SelectField name="category" label="Категория материала" options={categories.map(item => [item, item])} initial={material?.category} />
-    <LessonSelect data={data} groupId={group} initial={!duplicate && group === material?.groupId ? material.lessonId : undefined} />
-    <TextField name="body" label="Объяснение" initial={material?.body} multiline />
-  </ActionForm>
 }
 
 function MaterialItem({ data, material, run }: { data: View; material: Material; run: Run }) {
@@ -103,34 +81,25 @@ function MaterialItem({ data, material, run }: { data: View; material: Material;
       <p className="cab-text">{material.body}</p>
       {data.actor.role === 'student' && material.practice && <Practice data={data} material={material} run={run} />}
       {data.actor.role === 'teacher' && <>
-        {material.authorId === data.actor.id && <details className="cab-item">
-          <summary>Редактировать материал</summary><div className="cab-detail"><MaterialEditor data={data} material={material} run={run} /></div>
-        </details>}
-        <details className="cab-item">
-          <summary>Опубликовать копию для группы</summary><div className="cab-detail"><MaterialEditor data={data} material={material} run={run} duplicate /></div>
-        </details>
+        {material.authorId === data.actor.id && <Link className="text-link" to={`/cabinet/teacher/library/${material.id}/edit`}>Редактировать материал</Link>}
+        <Link className="text-link" to={`/cabinet/teacher/library/${material.id}/copy`}>Опубликовать копию для группы</Link>
       </>}
     </div>
   </details>
 }
 
-function Practice({ data, material, run }: { data: View; material: Material; run: Run }) {
-  const attempt = data.attempts.find(item => item.materialId === material.id)
-  return <div className="cab-practice">
-    <p lang="en">The study room opens at nine on weekdays.</p>
-    <p><strong>Утверждение</strong> <span lang="en">The study room opens at nine on Sundays.</span></p>
-    <ActionForm run={run} button="Проверить ответ"
-      command={form => ({ type: 'attempt', materialId: material.id, answer: valueOf(form, 'answer') as 'false' | 'not-given' })}>
-      <SelectField label="Ваш ответ" name="answer" optional="Выберите вариант" options={[['false', 'False'], ['not-given', 'Not Given']]} initial={attempt ? (attempt.correct ? 'not-given' : 'false') : undefined} />
-    </ActionForm>
-    {attempt && <p role="status"><strong>{attempt.correct ? 'Верно.' : 'Правильный ответ — Not Given.'}</strong> В тексте указаны будни. О воскресенье ничего не сказано.</p>}
-  </div>
-}
-
 export function HomeworkPage({ data, run }: { data: View; run: Run }) {
   const [group, setGroup] = useState(data.groups[0]?.id ?? '')
+  const [params] = useSearchParams()
+  const taskId = params.get('task')
+  useOpenRow('homework-', taskId)
+  const answerId = params.get('answer')
+  const teacher = data.actor.role === 'teacher'
+  useOpenRow('homework-form-', teacher ? params.get('new') : null)
+  if (teacher && answerId) return <ReviewAnswer key={answerId} data={data} run={run} answerId={answerId} />
   return <>
-    {data.actor.role === 'teacher' && data.groups.length > 0 && <Panel title="Назначить домашнее задание">
+    {teacher && <ReviewQueue data={data} />}
+    {teacher && data.groups.length > 0 && <details id="homework-form-1" className="staff-creation"><summary>Назначить домашнее задание</summary>
       <ActionForm run={run} clear button="Назначить задание" command={form => ({ type: 'homework', groupId: group,
         title: valueOf(form, 'title'), body: valueOf(form, 'body'), dueAt: inputDate(valueOf(form, 'due')), lessonId: valueOf(form, 'lesson') || undefined })}>
         <label className="cab-field">Группа<select value={group} onChange={event => setGroup(event.target.value)} required>
@@ -141,12 +110,12 @@ export function HomeworkPage({ data, run }: { data: View; run: Run }) {
         <TextField name="due" label="Срок сдачи (Казахстан)" type="datetime-local" />
         <LessonSelect data={data} groupId={group} />
       </ActionForm>
-    </Panel>}
+    </details>}
     <Panel title={data.actor.role === 'student' ? 'Мои задания' : 'Назначенные задания'}>
       {data.homework.length ? data.homework.map(task => {
         const submissions = data.submissions.filter(answer => answer.homeworkId === task.id)
         const own = submissions[0]
-        return <details className="cab-item" key={task.id}>
+        return <details className="cab-item" key={task.id} id={'homework-' + task.id}>
           <summary><strong>{task.title}</strong> <span>До {formatDate(task.dueAt)} · {data.actor.role === 'student' ? (own ? submissionStatuses[own.status] : 'К выполнению') : groupName(data, task.groupId)}</span></summary>
           <div className="cab-detail">
             <p className="cab-text">{task.body}</p>
@@ -157,15 +126,9 @@ export function HomeworkPage({ data, run }: { data: View; run: Run }) {
                   command={form => ({ type: 'submit', homeworkId: task.id, body: valueOf(form, 'answer') })}>
                   <TextField name="answer" label="Текст ответа" initial={own?.body} multiline />
                 </ActionForm>}
-            </> : submissions.length ? submissions.map(answer => <div className="cab-review" key={answer.id}>
-              <h3>{userName(data, answer.studentId)} · {submissionStatuses[answer.status]}</h3>
-              <p className="cab-text">{answer.body}</p>
-              {answer.status === 'submitted' ? <ActionForm run={run} button="Сохранить проверку"
-                command={form => ({ type: 'review', submissionId: answer.id, feedback: valueOf(form, 'feedback'), result: valueOf(form, 'result') as Review })}>
-                <TextField name="feedback" label="Комментарий преподавателя" multiline />
-                <SelectField name="result" label="Результат проверки" options={[['accepted', 'Принято'], ['revise', 'Нужна доработка']]} />
-              </ActionForm> : <p className="cab-text">{answer.feedback}</p>}
-            </div>) : <Empty>Ответов пока нет.</Empty>}
+            </> : submissions.length ? <ul className="review-list">{submissions.map(answer => <li key={answer.id}>
+              <Link to={answerPath(answer.id)}><strong>{userName(data, answer.studentId)}</strong><Status status={answer.status} /></Link>
+            </li>)}</ul> : <Empty>Ответов пока нет.</Empty>}
           </div>
         </details>
       }) : <Empty>Заданий пока нет.</Empty>}
@@ -198,13 +161,13 @@ export function AttendancePage({ data, run }: { data: View; run: Run }) {
 
 export function Announcements({ data, run }: { data: View; run: Run }) {
   return <>
-    {data.actor.role === 'teacher' && data.groups.length > 0 && <Panel title="Новое объявление">
+    {data.actor.role === 'teacher' && data.groups.length > 0 && <details className="staff-creation"><summary>Новое объявление</summary>
       <ActionForm run={run} clear button="Опубликовать объявление" command={form => ({ type: 'announcement', groupId: valueOf(form, 'group'), title: valueOf(form, 'title'), body: valueOf(form, 'body') })}>
         <SelectField name="group" label="Группа получателей" options={groupOptions(data)} />
         <TextField name="title" label="Заголовок объявления" />
         <TextField name="body" label="Текст объявления" multiline />
       </ActionForm>
-    </Panel>}
+    </details>}
     <Panel title="Объявления группы">
       {data.announcements.length ? data.announcements.map(item => <article className="cab-record" key={item.id}>
         <h3>{item.title}</h3><p className="cab-text">{item.body}</p><p className="cab-muted">{formatDate(item.createdAt)} · {groupName(data, item.groupId)}</p>

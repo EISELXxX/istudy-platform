@@ -84,3 +84,42 @@ test('manager scheduling, attendance and group announcements are shared across r
   assert.ok((await store.read('student')).announcements.some(item => item.title === 'Повторяем Reading'))
   await store.close()
 })
+
+test('publication receipt identifies the committed material when titles repeat', async () => {
+  const store = createCabinetStore('publication-receipt')
+  const command = { type: 'material', groupId: 'evening', category: 'Listening', title: 'Прогноз ответа' } as const
+  try {
+    const [first, second] = await Promise.all([
+      store.run('teacher', { ...command, body: 'Прочитайте вопрос.' }),
+      store.run('teacher', { ...command, body: 'Определите единицы измерения.' }),
+    ])
+    const [firstRecord, secondRecord] = [first.materials[0], second.materials[0]]
+    assert.notEqual(firstRecord.id, secondRecord.id)
+    assert.equal(firstRecord.body, 'Прочитайте вопрос.')
+    assert.equal(secondRecord.body, 'Определите единицы измерения.')
+    const student = await store.read('student')
+    assert.equal(student.materials.find(item => item.id === secondRecord.id)?.body, secondRecord.body)
+  } finally {
+    await store.close()
+  }
+})
+
+test('reward redemption uses the price the manager confirmed across two tabs', async () => {
+  const checkout = createCabinetStore('quoted-reward')
+  const catalogue = createCabinetStore('quoted-reward')
+  const redemption = { type: 'redeem', id: 'checkout', studentId: 'ayan', rewardId: 'bookmark', expectedPrice: 20 } as const
+  const edit = { type: 'reward', id: 'bookmark', title: 'Закладка', price: 25 } as const
+  try {
+    await catalogue.run('manager', edit)
+    await assert.rejects(checkout.run('manager', redemption), /стоимость/i)
+    assert.ok(!(await checkout.read('student')).coins.some(entry => entry.id === redemption.id))
+    await checkout.run('manager', { ...redemption, expectedPrice: 25 })
+    await catalogue.run('manager', { ...edit, price: 30 })
+    await checkout.run('manager', { ...redemption, expectedPrice: 25 })
+    const receipts = (await checkout.read('student')).coins.filter(entry => entry.id === redemption.id)
+    assert.deepEqual(receipts.map(entry => entry.delta), [-25])
+  } finally {
+    await checkout.close()
+    await catalogue.close()
+  }
+})

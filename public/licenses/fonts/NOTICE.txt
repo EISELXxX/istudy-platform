@@ -1,0 +1,3 @@
+Campus Display uses the Open Sans Condensed Bold subset supplied in iStudy Visual Atlas. Digitized data copyright © 2010–2011, Google Corporation. Licensed under Apache License 2.0.
+Campus Sans uses the Noto Sans Regular and Bold subsets supplied in the same atlas. Copyright 2015 Google LLC. All Rights Reserved. Licensed under the SIL Open Font License 1.1.
+Binary font files are reproduced without modification. See Apache-2.0.txt and OFL-1.1.txt.
