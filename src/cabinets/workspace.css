@@ -47,3 +47,8 @@
 .cab-form:not(:has(select[name="status"] option[value="cancelled"]:checked)) .cab-cancellation-reason {
   display: none;
 }
+
+.quiz-builder, .quiz-question { display: grid; gap: .8rem; min-width: 0; }
+.quiz-builder > button, .quiz-question > button { justify-self: start; }
+.quiz-question { margin: 0; padding: .85rem; border: 1px solid var(--line); border-radius: var(--ist-radius-control); }
+.quiz-question legend { padding-inline: .35rem; font-weight: 700; }

@@ -50,7 +50,7 @@ function NextAction({ data, lesson, task }: { data: View; lesson?: Lesson; task?
     </p>}
     <div className="today-focus-actions">
       <Link className="button button-primary today-primary" to={task ? `${base}/homework?task=${encodeURIComponent(task.id)}` : lesson ? base + '/schedule' : base + '/library'}>
-        {task ? response ? 'Доработать ответ' : 'Открыть задание' : lesson ? 'К расписанию' : 'В библиотеку'} <Arrow />
+        {task ? response && task.mode !== 'offline' ? 'Доработать ответ' : 'Открыть задание' : lesson ? 'К расписанию' : 'В библиотеку'} <Arrow />
       </Link>
       {!task && latestResponse && <Link className="today-link" to={`${base}/homework?task=${encodeURIComponent(latestResponse.homeworkId)}`}>Последняя работа · {submissionStatuses[latestResponse.status]}</Link>}
     </div>

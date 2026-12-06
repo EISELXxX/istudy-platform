@@ -3,6 +3,8 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { cabinetPath } from '../roles'
 import { categories, type Category, type Material, type View } from './model'
 import { ActionForm, SelectField, groupName, userName, valueOf, type Run } from './ui'
+import { materialFileAccept } from './material-assets'
+import type { MaterialFile } from './model'
 import './materials.css'
 
 const day = new Intl.DateTimeFormat('ru-KZ', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Almaty' })
@@ -69,7 +71,7 @@ function MaterialList({ data }: { data: View }) {
   const visible = data.materials.filter(material =>
     (!category || material.category === category)
     && (!level || data.groups.some(group => group.id === material.groupId && group.level === level))
-    && [material.title, material.body, material.category].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+    && [material.title, material.body, material.category, ...(material.files?.map(file => file.name) ?? [])].join(' ').toLowerCase().includes(query.trim().toLowerCase())
   ).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
   const suffix = searchSuffix(filters)
   const isTeacher = data.actor.role === 'teacher'
@@ -141,7 +143,8 @@ function ReadingPage({ data, material, run, list }: { data: View; material: Mate
         <h1>{material.title}</h1>
         <p className="mat-byline">{userName(data, material.authorId)} <span>·</span> <time dateTime={material.publishedAt}>{day.format(new Date(material.publishedAt))}</time></p>
       </header>
-      <div className="mat-reading-body"><h2>Объяснение преподавателя</h2><div className="mat-prose">{material.body}</div></div>
+      {material.body && <div className="mat-reading-body"><h2>Объяснение преподавателя</h2><div className="mat-prose">{material.body}</div></div>}
+      <MaterialResources material={material} />
       {data.actor.role === 'student' && material.practice && <Practice data={data} material={material} run={run}/>}
       <footer><div><span>Группа</span><strong>{groupName(data, material.groupId)}</strong></div>
         {lesson && <div><span>Занятие</span><strong>{lesson.title}</strong></div>}
@@ -182,7 +185,11 @@ function Editor({ data, run, original, copying, list }: { data: View; run: Run; 
     setError('')
     try {
       const view = await run({ type: 'material', id: editing ? original?.id : undefined, groupId: group,
-        title: valueOf(fields, 'title'), body: valueOf(fields, 'body'), category: valueOf(fields, 'category') as Category, lessonId: valueOf(fields, 'lesson') || undefined })
+        title: valueOf(fields, 'title'), body: valueOf(fields, 'body'), category: valueOf(fields, 'category') as Category,
+        lessonId: valueOf(fields, 'lesson') || undefined, copyFromId: copying ? original?.id : undefined,
+        resourceUrl: valueOf(fields, 'resourceUrl'),
+        addFiles: fields.getAll('materialFiles').flatMap(value => value instanceof File && value.name ? [{ name: value.name, blob: value }] : []),
+        removeFiles: fields.getAll('removeFile').map(String) })
       // The command prepends new records. This view is the return value of this write transaction.
       const record = editing ? view.materials.find(item => item.id === original?.id) : view.materials[0]
       if (!record) throw new Error('Запись сохранена. Проверьте список доступных материалов.')
@@ -205,7 +212,14 @@ function Editor({ data, run, original, copying, list }: { data: View; run: Run; 
       <h1>{editing ? 'Редактировать материал' : copying ? 'Копия материала' : 'Новый материал'}</h1></div></header>
     <form onSubmit={submit} onChange={() => setError('')} className="mat-editor" aria-busy={pending}>
       <div className="mat-editor-fields"><label className="cab-field">Название материала<input name="title" required maxLength={120} defaultValue={original?.title} /></label>
-        <label className="cab-field">Объяснение<textarea name="body" rows={6} maxLength={6000} required defaultValue={original?.body} placeholder="Запишите правило, разбор или стратегию с урока." /></label></div>
+        <label className="cab-field">Объяснение<textarea name="body" rows={6} maxLength={6000} defaultValue={original?.body} placeholder="Запишите правило, разбор или стратегию с урока." /></label>
+        <label className="cab-field">Ссылка к материалу<input name="resourceUrl" type="url" maxLength={2000} defaultValue={original?.resourceUrl} /></label>
+        <label className="cab-field">Прикрепить файлы<input name="materialFiles" type="file" accept={materialFileAccept} multiple /></label>
+        <p className="cab-muted">PDF, презентации, изображения и аудио. До 3 файлов на материал и до 5 МБ на файл. Файлы сохраняются в этом браузере.</p>
+        {!!original?.files?.length && <fieldset className="mat-existing-files"><legend>Прикреплённые файлы</legend>
+          {original.files.map(file => <label key={file.id}><input type="checkbox" name="removeFile" value={file.id} /> Исключить {file.name}</label>)}
+        </fieldset>}
+      </div>
       <div className="mat-editor-options">
         <label className="cab-field">Группа получателей<select required value={group} onChange={e => setGroup(e.target.value)}>
           <option value="" disabled>Выберите группу</option>{data.groups.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
@@ -217,6 +231,29 @@ function Editor({ data, run, original, copying, list }: { data: View; run: Run; 
       {error && <p role="alert" className="cab-error">{error}</p>}
     </form>
   </section>
+}
+
+export function MaterialResources({ material }: { material: Material }) {
+  if (!material.resourceUrl && !material.files?.length) return null
+  return <section className="mat-resources" aria-label="Файлы и ссылки">
+    <h3>Файлы и ссылки</h3>
+    {material.resourceUrl && <a className="text-link" href={material.resourceUrl} target="_blank" rel="noopener noreferrer">
+      Открыть ресурс ({new URL(material.resourceUrl).hostname})
+    </a>}
+    {!!material.files?.length && <ul className="staff-list">{material.files.map(file => <li key={file.id}>
+      <MaterialDownload file={file} />
+    </li>)}</ul>}
+  </section>
+}
+
+function MaterialDownload({ file }: { file: MaterialFile }) {
+  const [url, setUrl] = useState('')
+  useEffect(() => {
+    const objectUrl = URL.createObjectURL(file.blob)
+    setUrl(objectUrl)
+    return () => URL.revokeObjectURL(objectUrl)
+  }, [file.blob])
+  return url ? <a className="text-link" href={url} download={file.name}>Скачать {file.name}</a> : <span>{file.name}</span>
 }
 
 export function Practice({ data, material, run }: { data: View; material: Material; run: Run }) {

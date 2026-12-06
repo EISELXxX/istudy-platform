@@ -32,15 +32,38 @@ export interface User {
 
 export interface Group { id: string; title: string; branchId: string; courseId: string; level: Level; teacherId: string }
 export interface Enrollment { studentId: string; groupId: string; startedAt: string; endedAt?: string }
-export interface Lesson { id: string; groupId: string; title: string; body: string; startsAt: string; status: LessonStatus; cancellationReason?: string }
-export interface Material { id: string; groupId: string; authorId: string; title: string; body: string; category: Category; publishedAt: string; lessonId?: string; practice?: 'not-given' }
-export interface Homework { id: string; groupId: string; authorId: string; title: string; body: string; dueAt: string; lessonId?: string }
-export interface Submission { id: string; homeworkId: string; studentId: string; body: string; updatedAt: string; status: 'submitted' | Review; feedback?: string }
+export interface Lesson { id: string; groupId: string; title: string; body: string; startsAt: string; status: LessonStatus; cancellationReason?: string; teacherPlan?: string }
+export interface MaterialFile { id: string; name: string; blob: Blob }
+export interface Material { id: string; groupId: string; authorId: string; title: string; body: string; category: Category; publishedAt: string; lessonId?: string; practice?: 'not-given'; resourceUrl?: string; files?: MaterialFile[] }
+export type HomeworkMode = 'online' | 'offline' | 'quiz'
+export interface QuizQuestion {
+  kind: 'choice' | 'text'
+  prompt: string
+  choices?: readonly string[]
+  answers?: readonly string[]
+}
+export const homeworkModes: Record<HomeworkMode, string> = {
+  online: 'Сдача в кабинете', offline: 'Очная сдача', quiz: 'Тест с автопроверкой',
+}
+export interface Homework {
+  id: string; groupId: string; authorId: string; title: string; body: string; dueAt: string
+  lessonId?: string; studentId?: string; mode?: HomeworkMode; quiz?: QuizQuestion[]
+}
+export interface SubmissionAttempt {
+  body: string; updatedAt: string; submittedAt?: string; reviewedAt?: string
+  status: 'submitted' | Review; feedback?: string; score?: number; quizResult?: boolean[]; quizResponses?: string[]
+}
+export interface Submission extends SubmissionAttempt {
+  id: string; homeworkId: string; studentId: string; revision?: number; previousAttempts?: SubmissionAttempt[]
+}
 export interface Attendance { lessonId: string; studentId: string; status: Mark }
 export interface Coin { id: string; studentId: string; authorId: string; delta: number; reason: string; createdAt: string; rewardId?: string }
 export interface Reward { id: string; branchId: string; title: string; price: number }
 export interface Announcement { id: string; groupId: string; authorId: string; title: string; body: string; createdAt: string }
 export interface Attempt { studentId: string; materialId: string; correct: boolean; updatedAt: string }
+export interface TeacherNote { teacherId: string; studentId: string; body: string; updatedAt: string }
+export type TopicStatus = 'planned' | 'covered'
+export interface GroupTopic { id: string; groupId: string; title: string; status: TopicStatus }
 export interface Activity { id: string; branchId: string; actorId: string; groupId?: string; text: string; createdAt: string }
 
 export interface Data {
@@ -59,18 +82,22 @@ export interface Data {
   announcements: Announcement[]
   attempts: Attempt[]
   activity: Activity[]
+  teacherNotes?: TeacherNote[]
+  groupTopics?: GroupTopic[]
 }
 
 export type View = Data & { actor: User }
 type TitleBody = { title: string; body: string }
 
 export type Command =
-  | ({ type: 'lesson'; id?: string; groupId: string; startsAt: string; status: LessonStatus; cancellationReason?: string } & TitleBody)
-  | ({ type: 'material'; id?: string; groupId: string; category: Category; lessonId?: string } & TitleBody)
-  | ({ type: 'homework'; groupId: string; dueAt: string; lessonId?: string } & TitleBody)
+  | ({ type: 'lesson'; id?: string; groupId: string; startsAt: string; status: LessonStatus; cancellationReason?: string; teacherPlan?: string } & TitleBody)
+  | ({ type: 'material'; id?: string; groupId: string; category: Category; lessonId?: string; resourceUrl?: string; copyFromId?: string; addFiles?: Omit<MaterialFile, 'id'>[]; removeFiles?: string[] } & TitleBody)
+  | ({ type: 'homework'; groupId: string; dueAt: string; lessonId?: string; studentId?: string; mode?: HomeworkMode; quiz?: readonly QuizQuestion[] } & TitleBody)
   | ({ type: 'announcement'; groupId: string } & TitleBody)
   | { type: 'submit'; homeworkId: string; body: string }
-  | { type: 'review'; submissionId: string; feedback: string; result: Review }
+  | { type: 'quiz-submit'; homeworkId: string; answers: string[] }
+  | { type: 'review'; submissionId: string; feedback: string; result: Review; score?: number; expectedRevision?: number }
+  | { type: 'offline-result'; homeworkId: string; studentId: string; feedback: string; result: Review; score?: number; expectedRevision: number }
   | { type: 'attendance'; lessonId: string; marks: { studentId: string; status: Mark }[] }
   | { type: 'coin'; id: string; studentId: string; delta: number; reason: string }
   | { type: 'redeem'; id: string; studentId: string; rewardId: string; expectedPrice?: number }
@@ -78,4 +105,6 @@ export type Command =
   | { type: 'student'; id?: string; name: string; groupId?: string; status: StudentStatus }
   | { type: 'group'; id?: string; title: string; courseId: string; level: Level; teacherId: string }
   | { type: 'attempt'; materialId: string; answer: 'false' | 'not-given' }
+  | { type: 'teacher-note'; studentId: string; body: string }
+  | { type: 'group-topic'; id?: string; groupId: string; title: string; status: TopicStatus }
   | { type: 'preferences'; overviewMaterials: 3 | 7 }

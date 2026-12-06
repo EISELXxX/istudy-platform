@@ -4,6 +4,7 @@ import { teacherStudentRecord, walletBalance } from './access'
 import { attendanceStatuses, demoCoinRules, levels, type Command, type Group, type Level, type Reward, type StudentStatus, type User, type View } from './model'
 import { WorkshopIcon } from './WorkshopIcon'
 import { ActionForm, Empty, Panel, SelectField, TextField, formatDate, groupOptions, submissionStatuses, upcoming, userName, valueOf, type Run } from './ui'
+import { TeacherGroupTools } from './TeacherGroupTools'
 import './organisation.css'
 
 const studentsIn = (data: View) => data.users.filter(user => user.role === 'student')
@@ -33,10 +34,12 @@ export function GroupsPage({ data, run }: { data: View; run: Run }) {
     const back = '/cabinet/teacher/groups' + (group ? '?group=' + encodeURIComponent(group) : '')
     return <>
       <Link className="text-link" to={back}>← К списку группы</Link>
-      {record ? <TeacherStudentProfile data={data} record={record} />
+      {record ? <TeacherStudentProfile data={data} run={run} record={record} />
         : <Panel title="Карточка ученика"><Empty>Ученик недоступен в ваших группах.</Empty></Panel>}
     </>
   }
+  const toolsGroup = !manager ? params.get('tools') : null
+  if (toolsGroup) return <TeacherGroupTools data={data} run={run} groupId={toolsGroup} />
   return <>
     <Panel title={data.branches[0]?.title ?? 'Учебные группы'}>
       <div className="org-groups">
@@ -47,7 +50,10 @@ export function GroupsPage({ data, run }: { data: View; run: Run }) {
               <span className="org-group-name"><strong>{group.title}</strong><small>{userName(data, group.teacherId)}</small></span>
               <span className="org-count">Учеников · {roster.length}</span></summary>
             <div className="org-group-body">
-              {!manager && <Link className="text-link" to={'/cabinet/teacher/library/new?group=' + encodeURIComponent(group.id)}>Новый материал для группы</Link>}
+              {!manager && <div className="mat-actions">
+                <Link className="text-link" to={'/cabinet/teacher/library/new?group=' + encodeURIComponent(group.id)}>Новый материал для группы</Link>
+                <Link className="text-link" to={'?tools=' + encodeURIComponent(group.id)}>Программа и отчёт</Link>
+              </div>}
               {roster.length ? <ul className="org-lines">{roster.map(student => <li key={student.id}>
                 <div>{manager ? <Link className="org-link" to={'/cabinet/manager/students?student=' + encodeURIComponent(student.id)}>{student.name}</Link> : <Link className="org-link" to={'/cabinet/teacher/groups?student=' + encodeURIComponent(student.id)}>{student.name}</Link>}
                   <small>{student.status === 'active' ? 'Учится' : 'На паузе'}</small></div>
@@ -63,10 +69,11 @@ export function GroupsPage({ data, run }: { data: View; run: Run }) {
   </>
 }
 
-function TeacherStudentProfile({ data, record }: {
-  data: View; record: NonNullable<ReturnType<typeof teacherStudentRecord>>
+function TeacherStudentProfile({ data, run, record }: {
+  data: View; run: Run; record: NonNullable<ReturnType<typeof teacherStudentRecord>>
 }) {
   const { student, enrollments, attendance, submissions } = record
+  const note = data.teacherNotes?.find(item => item.studentId === student.id)
   return <>
     <Panel title={student.name}>
       <Status value={student.status} />
@@ -87,8 +94,15 @@ function TeacherStudentProfile({ data, record }: {
       {submissions.length ? <ul className="org-lines">{submissions.map(answer => {
         const task = data.homework.find(item => item.id === answer.homeworkId)!
         return <li key={answer.id}><div><strong>{task.title}</strong><small>{formatDate(answer.updatedAt)}</small></div>
-          <span>{submissionStatuses[answer.status]}</span></li>
+          <span>{submissionStatuses[answer.status]}{answer.score !== undefined ? ' · ' + answer.score + ' из 100' : ''}</span></li>
       })}</ul> : <Empty>Сданных работ пока нет.</Empty>}
+    </Panel>
+    <Panel title="Личная заметка">
+      <p className="cab-muted">Доступна только вам. Чтобы удалить заметку, очистите поле и сохраните.</p>
+      <ActionForm run={run} button="Сохранить заметку"
+        command={form => ({ type: 'teacher-note', studentId: student.id, body: valueOf(form, 'note') })}>
+        <TextField key={student.id} name="note" label="Заметка об ученике" initial={note?.body} multiline required={false} />
+      </ActionForm>
     </Panel>
   </>
 }

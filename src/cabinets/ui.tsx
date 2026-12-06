@@ -48,8 +48,8 @@ export function SelectField({ name, label, options, initial, optional, disabled 
   </div>
 }
 
-export function ActionForm({ children, button, run, command, clear = false }: {
-  children: ReactNode; button: string; run: Run; command: (data: FormData, requestId: string, submitter: HTMLButtonElement | null) => Command; clear?: boolean
+export function ActionForm({ children, button, run, command, clear = false, onSaved }: {
+  children: ReactNode; button: string; run: Run; command: (data: FormData, requestId: string, submitter: HTMLButtonElement | null) => Command; clear?: boolean; onSaved?: () => void
 }) {
   const id = useId()
   const locked = useRef(false)
@@ -70,6 +70,7 @@ export function ActionForm({ children, button, run, command, clear = false }: {
       await run(command(new FormData(form), requestId.current, submitter))
       requestId.current = ''
       if (clear) form.reset()
+      onSaved?.()
       setStatus({ message: 'Сохранено.' })
     } catch (error) {
       setStatus({ message: error instanceof Error ? error.message : 'Запись не сохранена. Попробуйте ещё раз.', error: true })

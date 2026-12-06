@@ -1,6 +1,8 @@
 import type { Role } from '../roles.ts'
-import { actorFor, canSeeGroup, projectView, walletBalance } from './access.ts'
-import { categories, isAttendanceMark, levels, type Command, type Data } from './model.ts'
+import { gradeQuiz, validateQuiz } from './quiz.ts'
+import { materialAssets } from './material-assets.ts'
+import { actorFor, canSeeGroup, groupStudents, isHomeworkRecipient, projectView, walletBalance } from './access.ts'
+import { categories, isAttendanceMark, levels, type Command, type Data, type Review, type Submission, type SubmissionAttempt } from './model.ts'
 
 function needed<T>(value: T | undefined, error: string): T {
   if (value === undefined) throw new Error(error)
@@ -16,6 +18,28 @@ function clean(value: string, label: string, limit = 6_000) {
 function date(value: string) {
   if (!Number.isFinite(Date.parse(value))) throw new Error('Укажите корректные дату и время.')
   return new Date(value).toISOString()
+}
+
+function reviewValues(result: Review, feedback: string, score: number | undefined, now: string) {
+  if (result !== 'accepted' && result !== 'revise') throw new Error('Выберите результат проверки.')
+  if (score !== undefined && (!Number.isInteger(score) || score < 0 || score > 100)) {
+    throw new Error('Укажите целый балл от 0 до 100.')
+  }
+  return { status: result, feedback: clean(feedback, 'Комментарий'), score, updatedAt: now, reviewedAt: now }
+}
+
+function saveAttempt(data: Data, homeworkId: string, studentId: string, previous: Submission | undefined, attempt: SubmissionAttempt) {
+  if (!previous) {
+    data.submissions.unshift({ ...attempt, id: crypto.randomUUID(), homeworkId, studentId, revision: 1 })
+    return
+  }
+  const { body, status, feedback, score, updatedAt, submittedAt, reviewedAt } = previous
+  const older = { body, status, feedback, score, updatedAt, submittedAt, reviewedAt }
+  Object.assign(previous, {
+    feedback: undefined, score: undefined, reviewedAt: undefined, ...attempt,
+    revision: (previous.revision ?? 1) + 1,
+    previousAttempts: [...(previous.previousAttempts ?? []), older],
+  })
 }
 
 export function execute(data: Data, role: Role, command: Command, now: string) {
@@ -46,9 +70,17 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
       lessonLink(command.lessonId, group.id)
       const previous = command.id ? needed(data.materials.find(item => item.id === command.id && item.authorId === actor.id), 'Материал недоступен для изменения.') : undefined
       if (previous) groupFor(previous.groupId)
+      if (previous && command.copyFromId) throw new Error('Выберите редактирование или копирование материала.')
+      const source = command.copyFromId
+        ? needed(data.materials.find(item => item.id === command.copyFromId), 'Исходный материал недоступен.')
+        : previous
+      if (source) groupFor(source.groupId)
       const title = materialTitle(command.title)
-      const body = clean(command.body, 'Объяснение')
-      const properties = { groupId: group.id, title, body, category: command.category, lessonId: command.lessonId }
+      const assets = materialAssets(data.materials, command, source, previous)
+      const body = command.body.trim()
+      if (body.length > 6_000) throw new Error('Объяснение должно занимать до 6000 символов.')
+      if (!body && !assets.resourceUrl && !assets.files?.length) throw new Error('Добавьте объяснение, ссылку или файл.')
+      const properties = { ...assets, groupId: group.id, title, body, category: command.category, lessonId: command.lessonId }
       if (previous) Object.assign(previous, properties)
       else data.materials.unshift({ ...properties, id: crypto.randomUUID(), authorId: actor.id, publishedAt: now })
       log(`Материал опубликован: ${title}`, group.id)
@@ -58,10 +90,17 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
       requireRole('teacher')
       const group = groupFor(command.groupId)
       lessonLink(command.lessonId, group.id)
+      if (command.mode !== undefined && command.mode !== 'online' && command.mode !== 'offline' && command.mode !== 'quiz') {
+        throw new Error('Выберите формат сдачи.')
+      }
+      if (command.studentId && !groupStudents(data, group.id).some(student => student.id === command.studentId)) {
+        throw new Error('Ученик недоступен в этой группе.')
+      }
       const title = materialTitle(command.title)
       data.homework.unshift({
         id: crypto.randomUUID(), groupId: group.id, authorId: actor.id, title, body: clean(command.body, 'Условие'),
-        dueAt: date(command.dueAt), lessonId: command.lessonId,
+        dueAt: date(command.dueAt), lessonId: command.lessonId, studentId: command.studentId, mode: command.mode,
+        quiz: command.mode === 'quiz' ? validateQuiz(command.quiz ?? []) : undefined,
       })
       log(`Назначено задание: ${title}`, group.id)
       return
@@ -70,20 +109,54 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
       requireRole('student')
       const task = needed(data.homework.find(item => item.id === command.homeworkId), 'Задание недоступно.')
       groupFor(task.groupId)
+      if (!isHomeworkRecipient(task, actor.id)) throw new Error('Задание недоступно.')
+      if (task.mode === 'offline') throw new Error('Это задание сдаётся офлайн.')
+      if (task.mode === 'quiz') throw new Error('Заполните ответы теста.')
       const previous = data.submissions.find(item => item.homeworkId === task.id && item.studentId === actor.id)
       if (previous?.status === 'accepted') throw new Error('Ответ уже принят преподавателем.')
-      const values = { body: clean(command.body, 'Ответ'), status: 'submitted' as const, updatedAt: now, feedback: undefined }
-      if (previous) Object.assign(previous, values)
-      else data.submissions.unshift({ ...values, id: crypto.randomUUID(), homeworkId: task.id, studentId: actor.id })
+      saveAttempt(data, task.id, actor.id, previous, {
+        body: clean(command.body, 'Ответ'), status: 'submitted', updatedAt: now, submittedAt: now,
+      })
+      return
+    }
+    case 'quiz-submit': {
+      requireRole('student')
+      const task = needed(data.homework.find(item => item.id === command.homeworkId && item.mode === 'quiz' && item.quiz?.length), 'Тест недоступен.')
+      groupFor(task.groupId)
+      if (!isHomeworkRecipient(task, actor.id)) throw new Error('Тест недоступен.')
+      if (data.submissions.some(item => item.homeworkId === task.id && item.studentId === actor.id)) {
+        throw new Error('Тест уже сдан.')
+      }
+      saveAttempt(data, task.id, actor.id, undefined, {
+        body: '', status: 'accepted', updatedAt: now, submittedAt: now, reviewedAt: now,
+        ...gradeQuiz(task.quiz!, command.answers),
+      })
       return
     }
     case 'review': {
       requireRole('teacher')
       const answer = needed(projectView(data, role).submissions.find(item => item.id === command.submissionId), 'Ответ недоступен.')
+      if (command.expectedRevision !== undefined && command.expectedRevision !== (answer.revision ?? 1)) {
+        throw new Error('Ответ обновился. Откройте текущую версию.')
+      }
       if (answer.status !== 'submitted') throw new Error('У этого ответа уже есть результат проверки.')
-      if (command.result !== 'accepted' && command.result !== 'revise') throw new Error('Выберите результат проверки.')
-      Object.assign(data.submissions.find(item => item.id === answer.id)!, {
-        status: command.result, feedback: clean(command.feedback, 'Комментарий'), updatedAt: now,
+      Object.assign(answer, reviewValues(command.result, command.feedback, command.score, now))
+      return
+    }
+    case 'offline-result': {
+      requireRole('teacher')
+      const task = needed(data.homework.find(item => item.id === command.homeworkId && item.mode === 'offline'), 'Офлайн-задание недоступно.')
+      groupFor(task.groupId)
+      if (!isHomeworkRecipient(task, command.studentId) || !groupStudents(data, task.groupId).some(student => student.id === command.studentId)) {
+        throw new Error('Ученик недоступен для этого задания.')
+      }
+      const previous = data.submissions.find(item => item.homeworkId === task.id && item.studentId === command.studentId)
+      if ((previous ? previous.revision ?? 1 : 0) !== command.expectedRevision) {
+        throw new Error('Результат обновился. Откройте текущую версию.')
+      }
+      if (previous?.status === 'accepted') throw new Error('Работа уже принята.')
+      saveAttempt(data, task.id, command.studentId, previous, {
+        body: '', submittedAt: now, ...reviewValues(command.result, command.feedback, command.score, now),
       })
       return
     }
@@ -97,15 +170,40 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
         if (previous.groupId !== group.id) throw new Error('У существующего занятия группа фиксирована.')
         if (previous.status !== 'draft' && command.status === 'draft') throw new Error('Опубликованный урок можно отменить.')
       }
+      if (command.teacherPlan !== undefined) requireRole('teacher')
+      const teacherPlan = command.teacherPlan?.trim()
+      if (teacherPlan && teacherPlan.length > 6000) throw new Error('План урока должен занимать до 6000 символов.')
       const title = materialTitle(command.title)
       const cancellationReason = command.status === 'cancelled'
         ? clean(command.cancellationReason ?? '', 'Причина отмены', 500)
         : undefined
       const values = { groupId: group.id, title, body: command.body.trim().slice(0, 6_000),
-        startsAt: date(command.startsAt), status: command.status, cancellationReason }
+        startsAt: date(command.startsAt), status: command.status, cancellationReason,
+        ...(teacherPlan === undefined ? {} : { teacherPlan: teacherPlan || undefined }) }
       if (previous) Object.assign(previous, values)
       else data.lessons.push({ ...values, id: crypto.randomUUID() })
       log(command.status === 'cancelled' ? `Занятие отменено: ${title}` : `Занятие обновлено: ${title}`, group.id)
+      return
+    }
+    case 'teacher-note': {
+      requireRole('teacher')
+      studentFor(command.studentId)
+      const body = command.body.trim()
+      if (body.length > 6000) throw new Error('Заметка должна занимать до 6000 символов.')
+      const notes = data.teacherNotes ?? []
+      data.teacherNotes = notes.filter(note => note.teacherId !== actor.id || note.studentId !== command.studentId)
+      if (body) data.teacherNotes.push({ teacherId: actor.id, studentId: command.studentId, body, updatedAt: now })
+      return
+    }
+    case 'group-topic': {
+      requireRole('teacher')
+      const group = groupFor(command.groupId)
+      if (command.status !== 'planned' && command.status !== 'covered') throw new Error('Выберите статус темы.')
+      const topics = data.groupTopics ??= []
+      const previous = command.id ? needed(topics.find(topic => topic.id === command.id && topic.groupId === group.id), 'Тема недоступна.') : undefined
+      const title = materialTitle(command.title)
+      if (previous) Object.assign(previous, { title, status: command.status })
+      else topics.push({ id: crypto.randomUUID(), groupId: group.id, title, status: command.status })
       return
     }
     case 'attendance': {
