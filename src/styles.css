@@ -170,15 +170,5 @@ mark { color: var(--ink); background: var(--accent-soft); }
   .role-action { display: none; }
 }
 
-.brand {
-  gap: .32em;
-  letter-spacing: -.075em;
-}
-.brand-sculpture {
-  width: 1.48em;
-  height: auto;
-  flex: none;
-  mix-blend-mode: multiply;
-  mask-image: linear-gradient(to right, transparent, black 10% 90%, transparent), linear-gradient(to bottom, transparent, black 10% 86%, transparent);
-  mask-composite: intersect;
-}
+.brand { gap: .12em; letter-spacing: -.072em; }
+.brand-symbol { flex: none; width: 1.68em; height: auto; }

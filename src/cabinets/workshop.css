@@ -168,95 +168,100 @@
   border-color:var(--primary);outline:2px solid var(--primary);outline-offset:2px;
 }
 
-/* A fixed rail track leaves room for each pill to extend without shifting the page. */
+/* The left track reserves layout space; only individual tabs have a surface. */
 .ws-frame {
-  --paper: #f9f8fc;
-  --line: #e3deed;
-  --primary: #633acf;
-  --primary-hover: #4d27b4;
-  --muted: #635d74;
   --radius: .85rem;
   --ist-radius-panel: 1.35rem;
   --ist-radius-control: .85rem;
   --ws-ease: cubic-bezier(.22,.75,.25,1);
-  --ws-shadow: 0 5px 20px -12px rgb(56 33 86 / .18);
+  --ws-shadow: 0 5px 20px -12px rgb(11 12 55 / .16);
   grid-template-columns: 16.25rem minmax(0, 1fr);
 }
 .ws-rail {
-  top: .75rem;
-  margin: .75rem 0 .75rem .75rem;
-  height: calc(100dvh - 1.5rem);
-  color: #302442;
-  background: linear-gradient(155deg, #f1e9fa, #f6f2fa 50%, #eee8f5);
-  border: 1px solid #e2d8ec;
-  border-radius: 1.75rem;
-  box-shadow: var(--ws-shadow);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--campus-night);
 }
 .ws-rail .ws-brand {
-  height: 6.75rem;
-  padding-inline: 1.25rem;
+  height: 7.4rem;
+  padding: 0 0 0 1.65rem;
   border: 0;
 }
-.ws-rail .brand { color: #2d1c43; font-size: 2.55rem; }
-.ws-rail .ws-rail-body { padding: .25rem .85rem 1rem; scrollbar-width: thin; scrollbar-color: #cfc2dc transparent; }
-.ws-label { color: #675774; margin: .2rem .9rem .9rem; font-size: .71rem; letter-spacing: .075em; }
-.ws-rail .ws-links, .ws-dialog .ws-links { gap: .28rem; }
-.ws-links a {
-  position: relative;
-  isolation: isolate;
-  border-radius: var(--ist-radius-pill);
+.ws-rail .brand { font-size: 2.75rem; color: var(--campus-night); }
+.ws-rail .ws-rail-body { padding: .15rem .65rem 1rem 1.8rem; scrollbar-width: thin; }
+.ws-label {
+  margin: 0 0 .9rem .2rem;
+  color: var(--muted);
+  font-size: .7rem;
+  letter-spacing: .09em;
 }
+.ws-rail .ws-links { justify-items: start; gap: .34rem; }
+.ws-dialog .ws-links { gap: .3rem; }
 .ws-rail .ws-links a, .ws-dialog .ws-links a {
+  position: relative;
   min-height: 2.75rem;
   gap: .65rem;
-  padding: .45rem 1rem .45rem .8rem;
-  width: calc(100% - .65rem);
-  background: rgb(255 255 255 / .45);
-  color: #494053;
-  font-size: .91rem;
+  padding: .48rem 1.05rem .48rem .85rem;
+  border: 1px solid color-mix(in srgb,var(--line) 75%,white);
+  border-radius: var(--ist-radius-pill);
+  background: var(--ist-color-surface);
+  color: var(--campus-night);
+  box-shadow: 0 2px 6px -4px rgb(11 12 55 / .16);
+  font-size: .9rem;
   font-weight: 400;
-  transition: width var(--ist-motion-normal) var(--ws-ease), transform var(--ist-motion-normal) var(--ws-ease),
-    background-color var(--ist-motion-fast), color var(--ist-motion-fast), box-shadow var(--ist-motion-normal);
+  line-height: 1.3;
 }
-.ws-links a > svg { width: 1.15rem; height: 1.15rem; color: #755b96; }
+.ws-rail .ws-links a {
+  width: fit-content;
+  max-width: calc(100% - .5rem);
+  transition: transform var(--ist-motion-reveal) var(--ws-ease), padding-inline-end var(--ist-motion-reveal) var(--ws-ease),
+    background-color var(--ist-motion-normal), border-color var(--ist-motion-normal), color var(--ist-motion-normal), box-shadow var(--ist-motion-normal);
+}
+.ws-links a > svg { width: 1.12rem; height: 1.12rem; color: var(--ist-color-accent); }
 .ws-frame .ws-links a[aria-current=page] {
-  background: #633acf;
-  color: white;
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--ist-color-on-brand);
   font-weight: 700;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .24), 0 4px 12px -5px rgb(78 39 149 / .45);
+  box-shadow: 0 4px 12px -6px var(--primary);
 }
 .ws-links a[aria-current=page] svg { color: inherit; }
 .ws-links a[aria-current=page]::after {
   content: '';
+  flex: none;
   width: .42rem;
   height: .42rem;
-  margin-left: auto;
-  flex: none;
+  margin-left: .15rem;
   border-radius: 50%;
-  background: #ffc08a;
+  background: var(--campus-warm);
 }
-.ws-divider { margin: .53rem 1rem; background: #d8cde3; }
-.ws-rail .ws-account { border-color: #ded3e8; padding: 1rem 1.4rem .7rem; }
-.ws-rail .ws-avatar { background: #e3d6fa; color: #50317c; border-color: #d1bce9; }
-.ws-rail .ws-person small, .ws-rail .ws-switch { color: #64536f; }
+.ws-rail .ws-divider { height: .4rem; margin: 0; background: none; }
+.ws-rail .ws-account { border: 0; padding: 1rem 1.8rem; }
+.ws-rail .ws-avatar { background: var(--ist-color-nav-active); color: var(--campus-night); border-color: var(--line); }
+.ws-rail .ws-person small, .ws-rail .ws-switch { color: var(--muted); }
 .ws-rail .ws-switch { border-radius: 1rem; padding-inline: .55rem; margin-left: -.55rem; }
-.ws-rail .ws-switch:hover { background: #e7def1; color: #3c2756; }
-.ws-rail :focus-visible { outline-color: #6937bc; outline-offset: 2px; }
-.ws-frame .ws-links a:focus-visible { width: 100%; }
-.ws-frame .ws-links a:focus-visible:not([aria-current=page]) { background: #e5d9f4; color: #3c2559; }
+.ws-rail .ws-switch:hover { background: var(--ist-color-nav-active); color: var(--campus-night); }
+.ws-rail :focus-visible { outline-color: var(--ist-color-focus); outline-offset: 3px; }
+.ws-rail .ws-links a:focus-visible { padding-inline-end: 1.9rem; transform: translateX(.375rem); }
+.ws-frame .ws-links a:focus-visible:not([aria-current=page]) { background: var(--ist-color-nav-active); color: var(--campus-night); }
 @media (hover:hover) and (pointer:fine) {
-  .ws-frame .ws-links a:hover {
-    width: calc(100% - .2rem);
-    transform: translateX(.2rem);
-    background: #e5d9f4;
-    color: #3c2559;
+  .ws-rail .ws-links a:hover {
+    padding-inline-end: 1.9rem;
+    transform: translateX(.375rem);
+    background: var(--ist-color-nav-active);
+    border-color: color-mix(in srgb,var(--primary) 24%,white);
+    color: var(--campus-night);
+    box-shadow: 0 4px 10px -7px var(--ist-color-accent);
   }
-  .ws-frame .ws-links a[aria-current=page]:hover { background: #542eb9; color: white; }
+  /* Keep the resting left edge inside the pointer target throughout the slide. */
+  .ws-rail .ws-links a:hover::before { content: ''; position: absolute; inset: 0 100% 0 -.45rem; }
+  .ws-rail .ws-links a[aria-current=page]:hover { background: var(--primary-hover); color: white; }
 }
 .ws-topbar { background: transparent; border: 0; }
-.ws-demo { color: #65428d; background: #efe9f7; border-radius: var(--ist-radius-pill); }
+.ws-demo { color: var(--ist-color-accent); background: var(--ist-color-nav-active); border-radius: var(--ist-radius-pill); }
 .ws-menu-trigger, .ws-menu-close { border-radius: 50%; }
-.ws-dialog { border-radius: 1.5rem; background: #f7f2fb; padding: 1.2rem; }
+.ws-dialog { border-radius: 1.5rem; background: var(--ist-color-paper); padding: 1.2rem; }
 .ws-dialog::backdrop { background: rgb(33 19 54 / .38); backdrop-filter: blur(4px); }
 .ws-frame .cab-panel { border-radius: var(--ist-radius-panel); box-shadow: var(--ws-shadow); }
 .ws-frame :is(.cab-form, .cab-filter) :is(input,select,textarea) { border-radius: .78rem; }
@@ -284,20 +289,20 @@
   .ws-dialog[open] { animation: ws-arrive var(--ist-motion-normal) var(--ws-ease); }
 }
 @media (prefers-reduced-motion:reduce) {
-  .ws-frame .ws-links a, .ws-frame .ws-links a:is(:hover,:focus-visible) { width: 100%; transform: none; }
+  .ws-rail .ws-links a:is(:hover,:focus-visible) { padding-inline-end: 1.05rem; transform: none; }
   .ws-frame :is(.button,.staff-feature-link):is(:hover,:active) { transform: none; }
 }
 @media (max-width:639px) {
   .ws-bottom {
     inset: auto .5rem max(.4rem,env(safe-area-inset-bottom));
-    border: 1px solid #dfd6ec;
+    border: 1px solid var(--line);
     border-radius: 1.35rem;
     padding: .25rem;
     background: rgb(255 253 255 / .96);
     box-shadow: 0 4px 22px -7px #40285a40;
   }
   .ws-bottom a,.ws-bottom button { border-radius: 1.05rem; min-height: 3.3rem; }
-  .ws-bottom :is(a[aria-current=page],button[data-current=true]) { color: #5726bf; background: #ece3f9; box-shadow: none; }
+  .ws-bottom :is(a[aria-current=page],button[data-current=true]) { color: var(--primary-hover); background: var(--ist-color-nav-active); box-shadow: none; }
   body:has(.ws-student) { padding-bottom: calc(4.7rem + env(safe-area-inset-bottom)); }
   html:has(.ws-student) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
 }

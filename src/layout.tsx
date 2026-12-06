@@ -1,11 +1,11 @@
-import brandMark from './assets/brand-mark.jpg'
+import brandMark from './assets/brand-mark.svg'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 
 export function Brand() {
   return (
     <Link className="brand" to="/" aria-label="iStudy — главная">
-      <img className="brand-sculpture" src={brandMark} width="56" height="47" alt="" />
+      <img className="brand-symbol" src={brandMark} width="80" height="68" alt="" />
       <span aria-hidden="true">iStudy</span>
     </Link>
   )

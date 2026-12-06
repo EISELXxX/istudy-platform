@@ -68,25 +68,25 @@
 }
 
 .staff-feature {
-  border: 1px solid #dfd3ec;
+  border: 1px solid var(--ist-color-border);
   border-radius: 1.5rem;
-  color: #38214e;
-  background: linear-gradient(118deg,#f0e7fa,#e5dbf4);
+  color: var(--campus-night);
+  background: var(--ist-color-nav-active);
 }
-.staff-feature-manager { border-color: #e7d6cd; background: linear-gradient(118deg,#fbefe3,#f4e4db); }
+.staff-feature-manager { border-color: color-mix(in srgb,var(--campus-warm) 32%,white); background: var(--ist-color-accent-soft); }
 .ws-content .staff-feature h2 {
   font-family: var(--ist-font-family);
   color: inherit;
   font-size: clamp(1.8rem,2.8vw,2.75rem);
   letter-spacing: -.05em;
 }
-.staff-feature .staff-feature-label, .staff-feature p { color: #604a70; }
-.staff-feature-label svg { color: #744c99; }
-.staff-feature-manager .staff-feature-label, .staff-feature-manager p { color: #74533e; }
-.staff-feature-manager .staff-feature-label svg { color: #90552c; }
-.staff-feature-link { background: #513378; color: white; }
-.staff-feature-link:hover { background: #40255f; }
-.staff-feature-link:focus-visible { outline-color: #623993; }
-.staff-feature-manager .staff-feature-link { background: #704631; }
-.staff-feature-manager .staff-feature-link:hover { background: #583322; }
+.staff-feature .staff-feature-label, .staff-feature p { color: var(--ist-color-text-muted); }
+.staff-feature-label svg { color: var(--ist-color-accent); }
+.staff-feature-manager .staff-feature-label, .staff-feature-manager p { color: var(--campus-night); }
+.staff-feature-manager .staff-feature-label svg { color: var(--campus-night); }
+.staff-feature-link { background: var(--ist-color-brand); color: white; }
+.staff-feature-link:hover { background: var(--ist-color-brand-hover); }
+.staff-feature-link:focus-visible { outline-color: var(--ist-color-focus); }
+.staff-feature-manager .staff-feature-link { background: var(--campus-night); }
+.staff-feature-manager .staff-feature-link:hover { background: var(--ist-color-brand-hover); }
 .staff-tools,.staff-sheet { box-shadow: var(--ws-shadow); }
