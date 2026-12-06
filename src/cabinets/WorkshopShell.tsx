@@ -60,7 +60,7 @@ export function WorkshopShell({ role, section, data, title, leave, children }: {
       <footer className="ws-footnote">Независимая учебная концепция · Данные демопрофилей вымышлены</footer>
     </div>
     {role === 'student' && <nav className="ws-bottom" aria-label="Основная навигация">{navLinks(menus.student.slice(0,4))}
-      <button type="button" onClick={openNav} aria-haspopup="dialog"><WorkshopIcon name="more"/>Ещё</button></nav>}
+      <button type="button" onClick={openNav} aria-haspopup="dialog" data-current={!menus.student.slice(0,4).some(([path]) => path === section)}><WorkshopIcon name="more"/>Ещё</button></nav>}
     <dialog className="ws-dialog" ref={modal} aria-labelledby="ws-menu-title">
       <div className="ws-dialog-heading"><h2 id="ws-menu-title">Меню кабинета</h2><button className="ws-menu-close" type="button" aria-label="Закрыть меню" onClick={()=>modal.current?.close()}><WorkshopIcon name="close"/></button></div>
       {identity}<nav aria-label="Все разделы кабинета" className="ws-links">{navLinks(menus[role])}</nav>

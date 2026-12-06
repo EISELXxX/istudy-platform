@@ -167,3 +167,137 @@
 .ws-frame .cab-form input:focus-visible,.ws-frame .cab-form textarea:focus-visible,.ws-frame .cab-form select:focus-visible {
   border-color:var(--primary);outline:2px solid var(--primary);outline-offset:2px;
 }
+
+/* A fixed rail track leaves room for each pill to extend without shifting the page. */
+.ws-frame {
+  --paper: #f9f8fc;
+  --line: #e3deed;
+  --primary: #633acf;
+  --primary-hover: #4d27b4;
+  --muted: #635d74;
+  --radius: .85rem;
+  --ist-radius-panel: 1.35rem;
+  --ist-radius-control: .85rem;
+  --ws-ease: cubic-bezier(.22,.75,.25,1);
+  --ws-shadow: 0 5px 20px -12px rgb(56 33 86 / .18);
+  grid-template-columns: 16.25rem minmax(0, 1fr);
+}
+.ws-rail {
+  top: .75rem;
+  margin: .75rem 0 .75rem .75rem;
+  height: calc(100dvh - 1.5rem);
+  color: #302442;
+  background: linear-gradient(155deg, #f1e9fa, #f6f2fa 50%, #eee8f5);
+  border: 1px solid #e2d8ec;
+  border-radius: 1.75rem;
+  box-shadow: var(--ws-shadow);
+}
+.ws-rail .ws-brand {
+  height: 6.75rem;
+  padding-inline: 1.25rem;
+  border: 0;
+}
+.ws-rail .brand { color: #2d1c43; font-size: 2.55rem; }
+.ws-rail .ws-rail-body { padding: .25rem .85rem 1rem; scrollbar-width: thin; scrollbar-color: #cfc2dc transparent; }
+.ws-label { color: #675774; margin: .2rem .9rem .9rem; font-size: .71rem; letter-spacing: .075em; }
+.ws-rail .ws-links, .ws-dialog .ws-links { gap: .28rem; }
+.ws-links a {
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--ist-radius-pill);
+}
+.ws-rail .ws-links a, .ws-dialog .ws-links a {
+  min-height: 2.75rem;
+  gap: .65rem;
+  padding: .45rem 1rem .45rem .8rem;
+  width: calc(100% - .65rem);
+  background: rgb(255 255 255 / .45);
+  color: #494053;
+  font-size: .91rem;
+  font-weight: 400;
+  transition: width var(--ist-motion-normal) var(--ws-ease), transform var(--ist-motion-normal) var(--ws-ease),
+    background-color var(--ist-motion-fast), color var(--ist-motion-fast), box-shadow var(--ist-motion-normal);
+}
+.ws-links a > svg { width: 1.15rem; height: 1.15rem; color: #755b96; }
+.ws-frame .ws-links a[aria-current=page] {
+  background: #633acf;
+  color: white;
+  font-weight: 700;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .24), 0 4px 12px -5px rgb(78 39 149 / .45);
+}
+.ws-links a[aria-current=page] svg { color: inherit; }
+.ws-links a[aria-current=page]::after {
+  content: '';
+  width: .42rem;
+  height: .42rem;
+  margin-left: auto;
+  flex: none;
+  border-radius: 50%;
+  background: #ffc08a;
+}
+.ws-divider { margin: .53rem 1rem; background: #d8cde3; }
+.ws-rail .ws-account { border-color: #ded3e8; padding: 1rem 1.4rem .7rem; }
+.ws-rail .ws-avatar { background: #e3d6fa; color: #50317c; border-color: #d1bce9; }
+.ws-rail .ws-person small, .ws-rail .ws-switch { color: #64536f; }
+.ws-rail .ws-switch { border-radius: 1rem; padding-inline: .55rem; margin-left: -.55rem; }
+.ws-rail .ws-switch:hover { background: #e7def1; color: #3c2756; }
+.ws-rail :focus-visible { outline-color: #6937bc; outline-offset: 2px; }
+.ws-frame .ws-links a:focus-visible { width: 100%; }
+.ws-frame .ws-links a:focus-visible:not([aria-current=page]) { background: #e5d9f4; color: #3c2559; }
+@media (hover:hover) and (pointer:fine) {
+  .ws-frame .ws-links a:hover {
+    width: calc(100% - .2rem);
+    transform: translateX(.2rem);
+    background: #e5d9f4;
+    color: #3c2559;
+  }
+  .ws-frame .ws-links a[aria-current=page]:hover { background: #542eb9; color: white; }
+}
+.ws-topbar { background: transparent; border: 0; }
+.ws-demo { color: #65428d; background: #efe9f7; border-radius: var(--ist-radius-pill); }
+.ws-menu-trigger, .ws-menu-close { border-radius: 50%; }
+.ws-dialog { border-radius: 1.5rem; background: #f7f2fb; padding: 1.2rem; }
+.ws-dialog::backdrop { background: rgb(33 19 54 / .38); backdrop-filter: blur(4px); }
+.ws-frame .cab-panel { border-radius: var(--ist-radius-panel); box-shadow: var(--ws-shadow); }
+.ws-frame :is(.cab-form, .cab-filter) :is(input,select,textarea) { border-radius: .78rem; }
+.ws-frame .button, .ws-frame .staff-feature-link { border-radius: var(--ist-radius-pill); }
+.ws-frame :is(.button,.staff-feature-link) {
+  transition: transform var(--ist-motion-fast) var(--ws-ease), background-color var(--ist-motion-fast), box-shadow var(--ist-motion-fast);
+}
+.ws-frame :is(.button,.staff-feature-link):active { transform: translateY(1px); }
+.ws-frame .ws-content > h1, .ws-content .staff-heading h1, .today-workbook .today-masthead h1 {
+  font: 700 clamp(2.25rem,3.9vw,3.7rem)/1.1 var(--ist-font-family);
+  letter-spacing: -.06em;
+}
+@media (hover:hover) and (pointer:fine) {
+  .ws-frame :is(.button,.staff-feature-link):hover { transform: translateY(-2px); box-shadow: 0 5px 13px -7px #56398770; }
+}
+@keyframes ws-arrive {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .ws-content :is(.today-spread,.staff-desk,.cab-panel,.review-paper) {
+    animation: ws-arrive var(--ist-motion-reveal) var(--ws-ease) both;
+  }
+  .ws-content :is(.today-index,.staff-worklist) { animation: ws-arrive .28s var(--ws-ease) both; }
+  .ws-dialog[open] { animation: ws-arrive var(--ist-motion-normal) var(--ws-ease); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .ws-frame .ws-links a, .ws-frame .ws-links a:is(:hover,:focus-visible) { width: 100%; transform: none; }
+  .ws-frame :is(.button,.staff-feature-link):is(:hover,:active) { transform: none; }
+}
+@media (max-width:639px) {
+  .ws-bottom {
+    inset: auto .5rem max(.4rem,env(safe-area-inset-bottom));
+    border: 1px solid #dfd6ec;
+    border-radius: 1.35rem;
+    padding: .25rem;
+    background: rgb(255 253 255 / .96);
+    box-shadow: 0 4px 22px -7px #40285a40;
+  }
+  .ws-bottom a,.ws-bottom button { border-radius: 1.05rem; min-height: 3.3rem; }
+  .ws-bottom :is(a[aria-current=page],button[data-current=true]) { color: #5726bf; background: #ece3f9; box-shadow: none; }
+  body:has(.ws-student) { padding-bottom: calc(4.7rem + env(safe-area-inset-bottom)); }
+  html:has(.ws-student) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+}

@@ -1,3 +1,4 @@
+import sculpture from '../assets/signal-sculpture.jpg'
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router'
 import { walletBalance } from './access'
@@ -19,25 +20,6 @@ function Arrow() {
   return <span className="today-arrow" aria-hidden="true">→</span>
 }
 
-function StudyOrbit() {
-  return <svg className="today-orbit" viewBox="0 0 238 210" fill="none" aria-hidden="true">
-    <g transform="rotate(-23 119 111)">
-      <ellipse cx="119" cy="111" rx="109" ry="59" stroke="#c5baff" strokeOpacity=".56" />
-      <ellipse cx="119" cy="111" rx="88" ry="46" stroke="#d9d2ff" strokeOpacity=".23" />
-      <circle cx="214" cy="82" r="5" fill="#ffb458"/>
-    </g>
-    <g transform="rotate(-13 118 107)" strokeLinejoin="round">
-      <path d="m46 60 67 13 74-12 4 92-73 17-72-22Z" fill="#171153" stroke="#151044" strokeWidth="2.5"/>
-      <path d="m50 58 63 14 69-13 3 91-68 15-68-21Z" fill="#c4bcff" stroke="#211568" strokeWidth="2"/>
-      <path d="M54 49q36 1 62 21 32-9 64-2l-3 78q-32-8-61 11-28-21-63-22Z" fill="#e9e5ff" stroke="#20165f" strokeWidth="2"/>
-      <path d="M116 70q29-15 65-12l-5 80q-30-4-60 19Z" fill="#fcfaff" stroke="#20165f" strokeWidth="2"/>
-      <path d="M65 72q20 2 37 12M65 82q17 2 34 11M65 94q17 2 27 8M131 84q16-6 34-7M131 95q15-6 32-7M130 106q12-5 23-6" stroke="#8275b4" strokeWidth="2.4" strokeLinecap="round"/>
-      <path d="M153 62q6-2 13-2l-2 25-6-3-7 7Z" fill="#ff9b36"/>
-    </g>
-    <path d="m41 134 1.5 5.5 5.5 1.5-5.5 1.5L41 148l-1.5-5.5-5.5-1.5 5.5-1.5Z" fill="#ffcd8d"/>
-  </svg>
-}
-
 function nextHomework(data: View) {
   const responses = new Map(data.submissions.map(answer => [answer.homeworkId, answer]))
   const actionable = data.homework.filter(task => {
@@ -56,7 +38,7 @@ function NextAction({ data, lesson, task }: { data: View; lesson?: Lesson; task?
   const latestResponse = [...data.submissions].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
 
   return <section className="today-focus" aria-labelledby="today-action-title">
-    <StudyOrbit />
+    <img className="today-sculpture" src={sculpture} width="560" height="467" alt="" />
     <div className="today-focus-meta">
       <span className="today-kicker">{task ? 'Домашнее задание' : lesson ? 'Следующее занятие' : 'Самоподготовка'}</span>
       {response && <span className="today-status">{submissionStatuses[response.status]}</span>}

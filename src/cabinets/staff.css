@@ -66,3 +66,27 @@
   .staff-feature h2 { max-width: none; }
   .staff-event { flex-wrap: wrap; gap: .25rem .75rem; }
 }
+
+.staff-feature {
+  border: 1px solid #dfd3ec;
+  border-radius: 1.5rem;
+  color: #38214e;
+  background: linear-gradient(118deg,#f0e7fa,#e5dbf4);
+}
+.staff-feature-manager { border-color: #e7d6cd; background: linear-gradient(118deg,#fbefe3,#f4e4db); }
+.ws-content .staff-feature h2 {
+  font-family: var(--ist-font-family);
+  color: inherit;
+  font-size: clamp(1.8rem,2.8vw,2.75rem);
+  letter-spacing: -.05em;
+}
+.staff-feature .staff-feature-label, .staff-feature p { color: #604a70; }
+.staff-feature-label svg { color: #744c99; }
+.staff-feature-manager .staff-feature-label, .staff-feature-manager p { color: #74533e; }
+.staff-feature-manager .staff-feature-label svg { color: #90552c; }
+.staff-feature-link { background: #513378; color: white; }
+.staff-feature-link:hover { background: #40255f; }
+.staff-feature-link:focus-visible { outline-color: #623993; }
+.staff-feature-manager .staff-feature-link { background: #704631; }
+.staff-feature-manager .staff-feature-link:hover { background: #583322; }
+.staff-tools,.staff-sheet { box-shadow: var(--ws-shadow); }
