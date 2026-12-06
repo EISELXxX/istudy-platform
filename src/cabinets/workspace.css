@@ -43,3 +43,7 @@
   .cab-header { justify-content: space-between; }
   .cab-filter, .cab-columns { grid-template-columns: minmax(0, 1fr); }
 }
+
+.cab-form:not(:has(select[name="status"] option[value="cancelled"]:checked)) .cab-cancellation-reason {
+  display: none;
+}

@@ -9,7 +9,16 @@ export type Category = typeof categories[number]
 export type Level = typeof levels[number]
 export type StudentStatus = 'active' | 'paused'
 export type LessonStatus = 'draft' | 'scheduled' | 'completed' | 'cancelled'
-export type Mark = 'present' | 'absent'
+export const attendanceStatuses = {
+  present: 'Присутствовал',
+  late: 'Опоздал',
+  absent: 'Отсутствовал',
+} as const
+export type Mark = keyof typeof attendanceStatuses
+
+export function isAttendanceMark(value: string): value is Mark {
+  return Object.hasOwn(attendanceStatuses, value)
+}
 export type Review = 'revise' | 'accepted'
 
 export interface User {
@@ -23,7 +32,7 @@ export interface User {
 
 export interface Group { id: string; title: string; branchId: string; courseId: string; level: Level; teacherId: string }
 export interface Enrollment { studentId: string; groupId: string; startedAt: string; endedAt?: string }
-export interface Lesson { id: string; groupId: string; title: string; body: string; startsAt: string; status: LessonStatus }
+export interface Lesson { id: string; groupId: string; title: string; body: string; startsAt: string; status: LessonStatus; cancellationReason?: string }
 export interface Material { id: string; groupId: string; authorId: string; title: string; body: string; category: Category; publishedAt: string; lessonId?: string; practice?: 'not-given' }
 export interface Homework { id: string; groupId: string; authorId: string; title: string; body: string; dueAt: string; lessonId?: string }
 export interface Submission { id: string; homeworkId: string; studentId: string; body: string; updatedAt: string; status: 'submitted' | Review; feedback?: string }
@@ -56,7 +65,7 @@ export type View = Data & { actor: User }
 type TitleBody = { title: string; body: string }
 
 export type Command =
-  | ({ type: 'lesson'; id?: string; groupId: string; startsAt: string; status: LessonStatus } & TitleBody)
+  | ({ type: 'lesson'; id?: string; groupId: string; startsAt: string; status: LessonStatus; cancellationReason?: string } & TitleBody)
   | ({ type: 'material'; id?: string; groupId: string; category: Category; lessonId?: string } & TitleBody)
   | ({ type: 'homework'; groupId: string; dueAt: string; lessonId?: string } & TitleBody)
   | ({ type: 'announcement'; groupId: string } & TitleBody)
@@ -64,7 +73,7 @@ export type Command =
   | { type: 'review'; submissionId: string; feedback: string; result: Review }
   | { type: 'attendance'; lessonId: string; marks: { studentId: string; status: Mark }[] }
   | { type: 'coin'; id: string; studentId: string; delta: number; reason: string }
-  | { type: 'redeem'; id: string; studentId: string; rewardId: string }
+  | { type: 'redeem'; id: string; studentId: string; rewardId: string; expectedPrice?: number }
   | { type: 'reward'; id?: string; title: string; price: number }
   | { type: 'student'; id?: string; name: string; groupId?: string; status: StudentStatus }
   | { type: 'group'; id?: string; title: string; courseId: string; level: Level; teacherId: string }

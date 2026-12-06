@@ -1,0 +1,143 @@
+:root {
+  /* Foundations */
+  --ist-color-paper: #f3f4fd;
+  --ist-color-surface: #ffffff;
+  --ist-color-surface-subtle: #eeeffb;
+  --ist-color-text: #181934;
+  --ist-color-text-muted: #575a74;
+  --ist-color-brand: #4a2cfc;
+  --ist-color-brand-hover: #3720cb;
+  --ist-color-on-brand: #ffffff;
+  --ist-color-nav-active: #e9e6ff;
+  --ist-color-accent: #5131d8;
+  --ist-color-accent-soft: #fff0df;
+
+  /* Semantic pairs: always add words and, where helpful, an icon. */
+  --ist-color-success: #1e684e;
+  --ist-color-success-soft: #eaf5ee;
+  --ist-color-warning: #8a5800;
+  --ist-color-warning-soft: #fff4d6;
+  --ist-color-danger: #b3261e;
+  --ist-color-danger-soft: #fdedeb;
+  --ist-color-info: #215d9c;
+  --ist-color-info-soft: #ecf3fc;
+  --ist-color-coin: #8a5a00;
+  --ist-color-coin-soft: #fff5db;
+
+  /* Decorative dividers are not sufficient as the sole input boundary. */
+  --ist-color-border: #d9dbea;
+  --ist-color-input-border: #77798f;
+  --ist-color-focus: #5131d8;
+  --ist-color-focus-on-dark: #ffffff;
+  --ist-border-width: 1px;
+  --ist-focus-width: 3px;
+  --ist-focus-offset: 2px;
+
+  --ist-font-family: "Campus Sans", "Segoe UI", system-ui, sans-serif;
+  --campus-display: "Campus Display", "Arial Narrow", "Segoe UI", sans-serif;
+  --campus-night: #0b0c37;
+  --campus-warm: #ff9b36;
+  --ist-font-weight-regular: 400;
+  --ist-font-weight-medium: 500;
+  --ist-font-weight-semibold: 600;
+  --ist-font-weight-bold: 700;
+
+  --ist-type-body-size: 1rem;
+  --ist-type-body-line: 1.5rem;
+  --ist-type-reading-size: 1rem;
+  --ist-type-reading-line: 1.625rem;
+  --ist-type-table-size: 0.875rem;
+  --ist-type-table-line: 1.25rem;
+  --ist-type-meta-size: 0.8125rem;
+  --ist-type-meta-line: 1.125rem;
+  --ist-type-page-size: 2rem;
+  --ist-type-page-line: 2.5rem;
+  --ist-type-section-size: 1.25rem;
+  --ist-type-section-line: 1.75rem;
+  --ist-type-metric-size: 2rem;
+  --ist-type-metric-line: 2.25rem;
+  --ist-type-marketing-min: 2.5rem;
+  --ist-type-marketing-max: 3.5rem;
+
+  /* Spacing names use their intended pixel values at a normal root size. */
+  --ist-space-4: 0.25rem;
+  --ist-space-8: 0.5rem;
+  --ist-space-12: 0.75rem;
+  --ist-space-16: 1rem;
+  --ist-space-24: 1.5rem;
+  --ist-space-32: 2rem;
+  --ist-space-48: 3rem;
+  --ist-space-64: 4rem;
+
+  /* Layout ceilings, not mandatory fixed widths. */
+  --ist-sidebar-width: 14.5rem; /* 232px */
+  --ist-header-height: 4rem; /* 64px */
+  --ist-content-reading-max: 45rem; /* 720px */
+  --ist-content-general-max: 75rem; /* 1200px */
+  --ist-content-dense-max: 90rem; /* 1440px */
+  --ist-page-gutter: 2rem;
+  --ist-layout-gap: 1.5rem;
+  --ist-form-max: 40rem;
+
+  /* Geometry */
+  --ist-radius-control: 0.375rem; /* 6px */
+  --ist-radius-panel: 0.625rem; /* 10px */
+  --ist-radius-dialog: 0.75rem; /* 12px */
+  --ist-radius-pill: 999px; /* Badges and avatars only; not all buttons. */
+  --ist-shadow-rest: none;
+  --ist-shadow-overlay: 0 12px 32px rgba(23, 41, 61, 0.14);
+
+  /* Controls: use min-block-size so enlarged text can increase the height. */
+  --ist-control-min: 2.75rem; /* 44px, normal and touch baseline */
+  --ist-control-dense-min: 2.5rem; /* 40px, fine-pointer dense contexts only */
+  --ist-control-touch-comfort: 3rem; /* 48px */
+  --ist-icon-size: 1.25rem; /* 20px */
+  --ist-icon-stroke: 1.75;
+  --ist-table-row-min: 3rem;
+
+  /* Motion: no layout jump, coin confetti or automatic count-up. */
+  --ist-motion-fast: 120ms;
+  --ist-motion-normal: 180ms;
+  --ist-motion-reveal: 220ms;
+  --ist-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layers are intentionally few; components decide whether they need them. */
+  --ist-layer-sticky: 10;
+  --ist-layer-menu: 20;
+  --ist-layer-dialog: 30;
+  --ist-layer-notice: 40;
+}
+
+/* Breakpoints belong in CSS rules; custom properties cannot replace media queries.
+ * <640px: mobile; 640–1023px: compact; >=1024px: persistent sidebar;
+ * >=1280px: optional split view only when both columns retain useful width.
+ */
+@media (max-width: 1023px) {
+  :root {
+    --ist-page-gutter: 1.5rem;
+  }
+}
+
+@media (max-width: 639px) {
+  :root {
+    --ist-header-height: 3.5rem; /* 56px */
+    --ist-page-gutter: 1rem;
+    --ist-layout-gap: 1rem;
+    --ist-type-page-size: 1.5rem; /* 24px */
+    --ist-type-page-line: 2rem; /* 32px */
+  }
+}
+
+@media (pointer: coarse) {
+  :root {
+    --ist-control-dense-min: 2.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ist-motion-fast: 0ms;
+    --ist-motion-normal: 0ms;
+    --ist-motion-reveal: 0ms;
+  }
+}

@@ -1,33 +1,94 @@
-import { useState } from 'react'
-import { walletBalance } from './access'
-import { demoCoinRules, levels, type Group, type Level, type Reward, type StudentStatus, type User, type View } from './model'
-import { ActionForm, Empty, Panel, SelectField, TextField, formatDate, groupOptions, upcoming, userName, valueOf, type Run } from './ui'
+import { Link, useSearchParams } from 'react-router'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { teacherStudentRecord, walletBalance } from './access'
+import { attendanceStatuses, demoCoinRules, levels, type Command, type Group, type Level, type Reward, type StudentStatus, type User, type View } from './model'
+import { WorkshopIcon } from './WorkshopIcon'
+import { ActionForm, Empty, Panel, SelectField, TextField, formatDate, groupOptions, submissionStatuses, upcoming, userName, valueOf, type Run } from './ui'
+import './organisation.css'
 
 const studentsIn = (data: View) => data.users.filter(user => user.role === 'student')
 const teachersIn = (data: View) => data.users.filter(user => user.role === 'teacher')
 const enrollmentFor = (data: View, id: string) => data.enrollments.find(item => item.studentId === id && !item.endedAt)
+const groupFor = (data: View, id: string) => data.groups.find(group => group.id === enrollmentFor(data, id)?.groupId)
+const signed = (value: number) => (value > 0 ? '+' : '−') + Math.abs(value).toLocaleString('ru-KZ')
+
+function Fold({ title, children, icon }: { title: string; children: ReactNode; icon?: string }) {
+  return <details className="org-fold">
+    <summary>{icon && <WorkshopIcon name={icon} />}{title}</summary>
+    <div className="org-fold-body">{children}</div>
+  </details>
+}
+
+function Status({ value }: { value?: StudentStatus }) {
+  return <span className={'org-status ' + (value === 'active' ? 'org-active' : 'org-paused')}>{value === 'active' ? 'Учится' : 'На паузе'}</span>
+}
 
 export function GroupsPage({ data, run }: { data: View; run: Run }) {
   const manager = data.actor.role === 'manager'
+  const [params] = useSearchParams()
+  const studentId = params.get('student')
+  if (data.actor.role === 'teacher' && studentId) {
+    const record = teacherStudentRecord(data, studentId)
+    const group = record?.enrollments.find(entry => !entry.endedAt)?.groupId
+    const back = '/cabinet/teacher/groups' + (group ? '?group=' + encodeURIComponent(group) : '')
+    return <>
+      <Link className="text-link" to={back}>← К списку группы</Link>
+      {record ? <TeacherStudentProfile data={data} record={record} />
+        : <Panel title="Карточка ученика"><Empty>Ученик недоступен в ваших группах.</Empty></Panel>}
+    </>
+  }
   return <>
-    {manager && <Panel title="Новая учебная группа"><GroupEditor data={data} run={run} /></Panel>}
-    <Panel title="Список групп">
-      {data.groups.length ? data.groups.map(group => {
-        const roster = studentsIn(data).filter(student => enrollmentFor(data, student.id)?.groupId === group.id)
-        return <details className="cab-item" key={group.id}>
-          <summary><strong>{group.title}</strong> <span>{group.level} · {roster.length} чел. · {userName(data, group.teacherId)}</span></summary>
-          <div className="cab-detail">
-            <p>{data.branches[0]?.title}</p>
-            {roster.length ? roster.map(student => <details className="cab-item" key={student.id}>
-              <summary>{student.name}</summary><div className="cab-detail">
-                <p>{student.status === 'active' ? 'Учится' : 'На паузе'} · {group.level}</p>
-                <p>iCoins · {walletBalance(data, student.id)}</p>
-              </div>
-            </details>) : <Empty>В группе пока нет учеников.</Empty>}
-            {manager && <GroupEditor data={data} run={run} group={group} />}
-          </div>
-        </details>
-      }) : <Empty>Учебных групп пока нет.</Empty>}
+    <Panel title={data.branches[0]?.title ?? 'Учебные группы'}>
+      <div className="org-groups">
+        {data.groups.length ? data.groups.map(group => {
+          const roster = studentsIn(data).filter(student => enrollmentFor(data, student.id)?.groupId === group.id)
+          return <details className="org-group" key={group.id} open={params.get('group') === group.id || undefined}>
+            <summary><span className="org-level">{group.level}</span>
+              <span className="org-group-name"><strong>{group.title}</strong><small>{userName(data, group.teacherId)}</small></span>
+              <span className="org-count">Учеников · {roster.length}</span></summary>
+            <div className="org-group-body">
+              {!manager && <Link className="text-link" to={'/cabinet/teacher/library/new?group=' + encodeURIComponent(group.id)}>Новый материал для группы</Link>}
+              {roster.length ? <ul className="org-lines">{roster.map(student => <li key={student.id}>
+                <div>{manager ? <Link className="org-link" to={'/cabinet/manager/students?student=' + encodeURIComponent(student.id)}>{student.name}</Link> : <Link className="org-link" to={'/cabinet/teacher/groups?student=' + encodeURIComponent(student.id)}>{student.name}</Link>}
+                  <small>{student.status === 'active' ? 'Учится' : 'На паузе'}</small></div>
+                <span>{walletBalance(data, student.id)} iCoins</span>
+              </li>)}</ul> : <Empty>В группе пока нет учеников.</Empty>}
+              {manager && <Fold title="Изменить группу"><GroupEditor data={data} run={run} group={group} /></Fold>}
+            </div>
+          </details>
+        }) : <Empty>Учебных групп пока нет.</Empty>}
+      </div>
+    </Panel>
+    {manager && <Fold title="Новая учебная группа" icon="groups"><GroupEditor data={data} run={run} /></Fold>}
+  </>
+}
+
+function TeacherStudentProfile({ data, record }: {
+  data: View; record: NonNullable<ReturnType<typeof teacherStudentRecord>>
+}) {
+  const { student, enrollments, attendance, submissions } = record
+  return <>
+    <Panel title={student.name}>
+      <Status value={student.status} />
+      <h3>История обучения</h3>
+      <ul className="org-lines">{enrollments.map(entry => <li key={entry.groupId + entry.startedAt}>
+        <strong>{data.groups.find(group => group.id === entry.groupId)?.title}</strong>
+        <span>{formatDate(entry.startedAt)} — {entry.endedAt ? formatDate(entry.endedAt) : 'по настоящее время'}</span>
+      </li>)}</ul>
+    </Panel>
+    <Panel title="Посещаемость">
+      {attendance.length ? <ul className="org-lines">{attendance.map(mark => {
+        const lesson = data.lessons.find(item => item.id === mark.lessonId)!
+        return <li key={lesson.id}><div><strong>{lesson.title}</strong><small>{formatDate(lesson.startsAt)}</small></div>
+          <span>{attendanceStatuses[mark.status]}</span></li>
+      })}</ul> : <Empty>Отметок пока нет.</Empty>}
+    </Panel>
+    <Panel title="Домашние работы">
+      {submissions.length ? <ul className="org-lines">{submissions.map(answer => {
+        const task = data.homework.find(item => item.id === answer.homeworkId)!
+        return <li key={answer.id}><div><strong>{task.title}</strong><small>{formatDate(answer.updatedAt)}</small></div>
+          <span>{submissionStatuses[answer.status]}</span></li>
+      })}</ul> : <Empty>Сданных работ пока нет.</Empty>}
     </Panel>
   </>
 }
@@ -44,29 +105,63 @@ function GroupEditor({ data, run, group }: { data: View; run: Run; group?: Group
 }
 
 export function StudentsPage({ data, run }: { data: View; run: Run }) {
-  const [query, setQuery] = useState('')
-  const [status, setStatus] = useState('')
-  const [group, setGroup] = useState('')
-  const visible = studentsIn(data).filter(item => item.name.toLowerCase().includes(query.trim().toLowerCase())
+  const [params, setParams] = useSearchParams()
+  const query = params.get('q') ?? ''
+  const status = params.get('status') ?? ''
+  const group = params.get('group') ?? ''
+  function change(key: string, value: string) {
+    const next = new URLSearchParams(params)
+    if (value) next.set(key, value)
+    else next.delete(key)
+    setParams(next, { replace: true })
+  }
+  const students = studentsIn(data)
+  const student = students.find(user => user.id === params.get('student'))
+  const visible = students.filter(item => item.name.toLowerCase().includes(query.trim().toLowerCase())
     && (!status || item.status === status)
     && (!group || enrollmentFor(data, item.id)?.groupId === group))
+
+  if (student) {
+    const origin = new URLSearchParams(params)
+    origin.delete('student')
+    const enrolled = groupFor(data, student.id)
+    return <>
+      <Link className="text-link org-back" to={{ search: origin.toString() }}>← К списку учеников</Link>
+      <Panel title={student.name}>
+        <Status value={student.status} />
+        <dl className="org-facts">
+          <div><dt>Группа</dt><dd>{enrolled?.title ?? 'Без группы'}</dd></div>
+          {enrolled && <div><dt>Преподаватель</dt><dd>{userName(data, enrolled.teacherId)}</dd></div>}
+          <div><dt>Баланс</dt><dd>{walletBalance(data, student.id)} iCoins</dd></div>
+        </dl>
+      </Panel>
+      <Fold title="Изменить профиль" icon="profile"><StudentEditor data={data} run={run} student={student} /></Fold>
+    </>
+  }
   return <>
-    <Panel title="Добавить демоученика"><StudentEditor data={data} run={run} /></Panel>
-    <Panel title="Ученики филиала">
-      <div className="cab-filter">
-        <label className="cab-field">Поиск ученика<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
-        <label className="cab-field">Статус<select value={status} onChange={event => setStatus(event.target.value)}>
+    <Panel title={data.branches[0]?.title ?? 'Ученики филиала'}>
+      <div className="cab-filter org-filter">
+        <label className="cab-field">Поиск ученика<input type="search" placeholder="Имя или фамилия" value={query} onChange={event => change('q', event.target.value)} /></label>
+        <label className="cab-field">Статус<select value={status} onChange={event => change('status', event.target.value)}>
           <option value="">Все статусы</option><option value="active">Учится</option><option value="paused">На паузе</option>
         </select></label>
-        <label className="cab-field">Группа<select value={group} onChange={event => setGroup(event.target.value)}>
+        <label className="cab-field">Группа<select value={group} onChange={event => change('group', event.target.value)}>
           <option value="">Все группы</option>{data.groups.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
         </select></label>
       </div>
-      {visible.length ? visible.map(student => <details className="cab-item" key={student.id}>
-        <summary><strong>{student.name}</strong> <span>{student.status === 'active' ? 'Учится' : 'На паузе'}</span></summary>
-        <div className="cab-detail"><StudentEditor data={data} run={run} student={student} /></div>
-      </details>) : <Empty>По выбранным условиям учеников нет.</Empty>}
+      <p className="org-result" role="status">Учеников в списке · {visible.length}</p>
+      {visible.length ? <table className="org-table org-roster"><caption className="sr-only">Ученики филиала, группы, статус и баланс</caption>
+        <thead><tr><th scope="col">Ученик</th><th scope="col">Группа</th><th scope="col">Статус</th><th scope="col">iCoins</th></tr></thead>
+        <tbody>{visible.map(user => {
+          const profile = new URLSearchParams(params)
+          profile.set('student', user.id)
+          return <tr key={user.id}><th scope="row"><Link className="org-link" to={{ search: profile.toString() }}>{user.name}</Link></th>
+            <td>{groupFor(data, user.id)?.title ?? 'Без группы'}</td><td><Status value={user.status} /></td>
+            <td className="org-amount">{walletBalance(data, user.id)}<span className="org-mobile-label"> iCoins</span></td></tr>
+        })}</tbody>
+      </table> : <Empty>По выбранным условиям учеников нет.</Empty>}
     </Panel>
+    <Fold title="Добавить демоученика" icon="profile"><StudentEditor data={data} run={run} /></Fold>
   </>
 }
 
@@ -81,62 +176,132 @@ function StudentEditor({ data, run, student }: { data: View; run: Run; student?:
 }
 
 export function TeachersPage({ data }: { data: View }) {
-  return <Panel title="Преподаватели филиала">
-    {teachersIn(data).map(teacher => {
+  const teachers = teachersIn(data)
+  return <Panel title={data.branches[0]?.title ?? 'Преподаватели филиала'}>
+    {teachers.length ? teachers.map(teacher => {
       const groups = data.groups.filter(group => group.teacherId === teacher.id)
       const lessons = upcoming(data).filter(lesson => groups.some(group => group.id === lesson.groupId))
-      return <details className="cab-item" key={teacher.id}>
-        <summary><strong>{teacher.name}</strong> <span>{groups.length} учеб. групп</span></summary>
-        <div className="cab-detail">
-          <p>{groups.map(group => group.title).join(', ') || 'Группы пока не назначены.'}</p>
-          {lessons.length ? <ul>{lessons.map(lesson => <li key={lesson.id}>{lesson.title} · {formatDate(lesson.startsAt)}</li>)}</ul>
+      return <details className="org-group" key={teacher.id}>
+        <summary><WorkshopIcon name="profile" /><span className="org-group-name"><strong>{teacher.name}</strong><small>{groups.map(group => group.title).join(' · ') || 'Группы пока не назначены'}</small></span><span className="org-count">Групп · {groups.length}</span></summary>
+        <div className="org-group-body">
+          {lessons.length ? <ul className="org-lines">{lessons.map(lesson => <li key={lesson.id}><strong>{lesson.title}</strong><span>{formatDate(lesson.startsAt)}</span></li>)}</ul>
             : <Empty>Предстоящих занятий нет.</Empty>}
         </div>
       </details>
-    })}
+    }) : <Empty>Преподавателей пока нет.</Empty>}
   </Panel>
 }
 
-export function CoinsPage({ data, run }: { data: View; run: Run }) {
-  const { actor } = data
+type Movement = Extract<Command, { type: 'coin' | 'redeem' }>
+
+function MovementForm({ data, run, redeem = false }: { data: View; run: Run; redeem?: boolean }) {
+  const [draft, setDraft] = useState<Movement>()
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const busy = useRef(false)
+  const fields = useRef<HTMLFormElement>(null)
+  const confirmation = useRef<HTMLHeadingElement>(null)
+  const submit = useRef<HTMLButtonElement>(null)
   const studentOptions = studentsIn(data).map(user => [user.id, `${user.name} · ${walletBalance(data, user.id)} iCoins`] as const)
-  const manager = actor.role === 'manager'
+  useEffect(() => { if (draft) confirmation.current?.focus() }, [draft])
+  const reward = draft?.type === 'redeem' ? data.rewards.find(item => item.id === draft.rewardId) : undefined
+  const delta = draft?.type === 'coin' ? draft.delta : -(draft?.expectedPrice ?? 0)
+  const reason = draft?.type === 'coin' ? draft.reason : reward?.title
+  function prepare(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const id = crypto.randomUUID()
+    const studentId = valueOf(form, 'student')
+    setMessage('')
+    setError('')
+    const selectedReward = data.rewards.find(item => item.id === valueOf(form, 'reward'))
+    if (redeem && !selectedReward) {
+      setError('Награда недоступна. Выберите другую.')
+      return
+    }
+    setDraft(redeem && selectedReward ? { type: 'redeem', id, studentId, rewardId: selectedReward.id, expectedPrice: selectedReward.price }
+      : { type: 'coin', id, studentId, delta: Number(valueOf(form, 'amount')) * (valueOf(form, 'operation') === 'debit' ? -1 : 1), reason: valueOf(form, 'reason').trim() })
+  }
+  function close() {
+    setDraft(undefined)
+    setError('')
+    requestAnimationFrame(() => submit.current?.focus())
+  }
+  async function confirm() {
+    if (!draft || busy.current) return
+    busy.current = true
+    setSaving(true)
+    setError('')
+    try {
+      const updated = await run(draft)
+      const balance = walletBalance(updated, draft.studentId)
+      setMessage(`Операция проведена. ${userName(updated, draft.studentId)} · баланс ${balance} iCoins.`)
+      fields.current?.reset()
+      close()
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Не удалось сохранить операцию. Попробуйте снова.')
+    } finally {
+      busy.current = false
+      setSaving(false)
+    }
+  }
   return <>
-    <Panel title={actor.role === 'student' ? 'Мой баланс' : 'Балансы учеников'}>
-      {actor.role === 'student' ? <p className="cab-balance">{walletBalance(data, actor.id)} iCoins</p>
-        : studentOptions.length ? <ul>{studentOptions.map(([id, label]) => <li key={id}>{label}</li>)}</ul> : <Empty>Нет доступных учеников.</Empty>}
-    </Panel>
-    {actor.role !== 'student' && studentOptions.length > 0 && <Panel title={manager ? 'Начисление или списание' : 'Начисление ученику'}>
-      <p className="cab-muted">Демоправила · домашняя работа +{demoCoinRules.homeworkAward}, посещение +{demoCoinRules.attendanceAward}. Сумму можно изменить перед подтверждением.</p>
-      <ActionForm run={run} clear button="Записать операцию" command={(form, id) => ({
-        type: 'coin', id, studentId: valueOf(form, 'student'), delta: Number(valueOf(form, 'amount')) * (valueOf(form, 'operation') === 'debit' ? -1 : 1), reason: valueOf(form, 'reason'),
-      })}>
-        <SelectField name="student" label="Ученик" options={studentOptions} />
-        {manager && <SelectField name="operation" label="Вид операции" options={[['credit', 'Начисление'], ['debit', 'Списание']]} />}
+    <form ref={fields} className="cab-form" hidden={Boolean(draft)} onSubmit={prepare}>
+      {!redeem && <p className="cab-muted">Демоправила · домашняя работа +{demoCoinRules.homeworkAward}, посещение +{demoCoinRules.attendanceAward}. Сумму можно изменить.</p>}
+      <SelectField name="student" label={redeem ? 'Ученик для обмена' : 'Ученик'} options={studentOptions} />
+      {redeem ? <SelectField name="reward" label="Награда" options={data.rewards.map(item => [item.id, `${item.title} · ${item.price} iCoins`])} /> : <>
+        {data.actor.role === 'manager' && <SelectField name="operation" label="Вид операции" options={[['credit', 'Начисление'], ['debit', 'Списание']]} />}
         <label className="cab-field">Количество iCoins<input name="amount" type="number" min={1} max={100000} step={1} defaultValue={demoCoinRules.homeworkAward} required /></label>
         <TextField name="reason" label="Причина операции" />
-      </ActionForm>
-    </Panel>}
-    {manager && data.rewards.length > 0 && studentOptions.length > 0 && <Panel title="Обмен на награду">
-      <ActionForm run={run} clear button="Оформить обмен" command={(form, id) => ({
-        type: 'redeem', id, studentId: valueOf(form, 'student'), rewardId: valueOf(form, 'reward'),
-      })}>
-        <SelectField name="student" label="Ученик для обмена" options={studentOptions} />
-        <SelectField name="reward" label="Награда" options={data.rewards.map(item => [item.id, `${item.title} · ${item.price} iCoins`])} />
-      </ActionForm>
-    </Panel>}
-    <Panel title="История iCoins">
-      {data.coins.length ? [...data.coins].sort((left, right) => right.createdAt.localeCompare(left.createdAt)).map(entry => <div className="cab-record cab-transaction" key={entry.id}>
-        <div><strong>{entry.reason}</strong><p className="cab-muted">{formatDate(entry.createdAt)}{actor.role !== 'student' && ` · ${userName(data, entry.studentId)}`}</p></div>
-        <strong>{entry.delta > 0 ? '+' : '−'}{Math.abs(entry.delta)} iCoins</strong>
-      </div>) : <Empty>Операций пока нет.</Empty>}
+      </>}
+      {error && !draft && <p className="cab-error" role="alert">{error}</p>}
+      <button ref={submit} className="button button-primary" type="submit">{redeem ? 'Оформить обмен' : 'Записать операцию'}</button>
+    </form>
+    {draft && <section className="org-confirm">
+      <h3 ref={confirmation} tabIndex={-1}>Подтвердите {redeem ? 'обмен' : delta > 0 ? 'начисление' : 'списание'}</h3>
+      <dl className="org-facts">
+        <div><dt>Ученик</dt><dd>{userName(data, draft.studentId)}</dd></div>
+        <div><dt>Сумма</dt><dd>{signed(delta)} iCoins</dd></div>
+        <div><dt>{redeem ? 'Награда' : 'Причина'}</dt><dd>{reason}</dd></div>
+      </dl>
+
+      <div className="cab-links"><button type="button" className="button button-primary" onClick={confirm} disabled={saving}>{saving ? 'Сохраняем…' : 'Подтвердить'}</button>
+        <button type="button" className="button button-outline" onClick={close} disabled={saving}>Изменить</button></div>
+    </section>}
+    {error && <p className="cab-error" role="alert">{error}</p>}
+    {message && <p className="cab-success" role="status">{message}</p>}
+  </>
+}
+
+export function CoinsPage({ data, run }: { data: View; run: Run }) {
+  const student = data.actor.role === 'student'
+  const manager = data.actor.role === 'manager'
+  const [selected, setSelected] = useState('')
+  const students = studentsIn(data)
+  const entries = data.coins.filter(item => !selected || item.studentId === selected).sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+  return <>
+    {student && <Panel title="Мой баланс"><p className="cab-balance">{walletBalance(data, data.actor.id)} iCoins</p></Panel>}
+    {!student && students.length > 0 && <div className="org-actions">
+      <Fold title="Новая операция" icon="coins"><MovementForm data={data} run={run} /></Fold>
+      {manager && data.rewards.length > 0 && <Fold title="Обмен на награду" icon="coins"><MovementForm data={data} run={run} redeem /></Fold>}
+    </div>}
+    <Panel title={student ? 'История iCoins' : 'Журнал операций'}>
+      {!student && <label className="cab-field org-student-filter">Ученик<select value={selected} onChange={event => setSelected(event.target.value)}>
+        <option value="">Все ученики</option>{students.map(user => <option key={user.id} value={user.id}>{user.name}</option>)}</select></label>}
+      {entries.length ? <ul className="org-ledger">{entries.map(entry => <li key={entry.id}>
+        <div className="org-entry"><strong>{entry.reason}</strong><small>{formatDate(entry.createdAt)}{!student && ` · ${userName(data, entry.studentId)}`}</small></div>
+        <strong className={'org-delta ' + (entry.delta > 0 ? 'org-credit' : '')}>{signed(entry.delta)} iCoins</strong>
+      </li>)}</ul> : <Empty>Записанных операций пока нет.</Empty>}
     </Panel>
-    {actor.role !== 'teacher' && <Panel title="Каталог демонаград">
-      {data.rewards.map(reward => manager ? <details className="cab-item" key={reward.id}>
-        <summary><strong>{reward.title}</strong> <span>{reward.price} iCoins</span></summary>
-        <div className="cab-detail"><RewardEditor run={run} reward={reward} /></div>
-      </details> : <p className="cab-record" key={reward.id}>{reward.title} · {reward.price} iCoins</p>)}
-      {manager && <details className="cab-item"><summary>Добавить награду</summary><div className="cab-detail"><RewardEditor run={run} /></div></details>}
+    {!student && <Fold title="Балансы учеников" icon="profile">{students.length ? <ul className="org-lines">{students.map(user =>
+      <li key={user.id}><strong>{user.name}</strong><span>{walletBalance(data, user.id)} iCoins</span></li>)}</ul> : <Empty>Нет доступных учеников.</Empty>}</Fold>}
+    {data.actor.role !== 'teacher' && <Panel title="Каталог демонаград">
+      {data.rewards.length ? data.rewards.map(reward => manager ? <details className="org-group" key={reward.id}>
+        <summary><strong>{reward.title}</strong> <span className="org-count">{reward.price} iCoins</span></summary>
+        <div className="org-group-body"><RewardEditor run={run} reward={reward} /></div>
+      </details> : <div className="org-reward" key={reward.id}><strong>{reward.title}</strong><span>{reward.price} iCoins</span></div>) : <Empty>Демонаград пока нет.</Empty>}
+      {manager && <Fold title="Добавить награду"><RewardEditor run={run} /></Fold>}
     </Panel>}
   </>
 }
@@ -150,12 +315,12 @@ function RewardEditor({ reward, run }: { reward?: Reward; run: Run }) {
 }
 
 export function Analytics({ data }: { data: View }) {
-  const attended = data.attendance.filter(item => item.status === 'present').length
+  const attended = data.attendance.filter(item => item.status !== 'absent').length
   const credits = data.coins.filter(item => item.delta > 0).reduce((total, item) => total + item.delta, 0)
   const debits = data.coins.filter(item => item.delta < 0).reduce((total, item) => total - item.delta, 0)
   return <>
     <Panel title="Показатели филиала">
-      <dl className="cab-stat-grid">
+      <dl className="cab-stat-grid org-metrics">
         <div><dt>Активные ученики</dt><dd>{studentsIn(data).filter(item => item.status === 'active').length}</dd></div>
         <div><dt>Посещаемость</dt><dd>{data.attendance.length ? `${Math.round(attended / data.attendance.length * 100)} %` : 'Нет отметок'}</dd></div>
         <div><dt>Начислено iCoins</dt><dd>{credits}</dd></div>
@@ -163,10 +328,13 @@ export function Analytics({ data }: { data: View }) {
       </dl>
     </Panel>
     <Panel title="Активность групп">
-      {data.groups.length ? data.groups.map(group => <div key={group.id} className="cab-record">
-        <h3>{group.title}</h3>
-        <p>{data.enrollments.filter(item => item.groupId === group.id && !item.endedAt).length} учен. · {data.lessons.filter(item => item.groupId === group.id && item.status === 'completed').length} завершённых занятий · {data.materials.filter(item => item.groupId === group.id).length} материалов</p>
-      </div>) : <Empty>Групп пока нет.</Empty>}
+      {data.groups.length ? <table className="org-table org-analytics"><caption className="sr-only">Ученики, завершённые занятия и материалы по группам</caption>
+        <thead><tr><th scope="col">Группа</th><th scope="col">Учеников</th><th scope="col">Завершено занятий</th><th scope="col">Материалов</th></tr></thead>
+        <tbody>{data.groups.map(group => <tr key={group.id}><th scope="row">{group.title}</th>
+          <td><span className="org-mobile-label">Учеников · </span>{data.enrollments.filter(item => item.groupId === group.id && !item.endedAt).length}</td>
+          <td><span className="org-mobile-label">Занятий завершено · </span>{data.lessons.filter(item => item.groupId === group.id && item.status === 'completed').length}</td>
+          <td><span className="org-mobile-label">Материалов · </span>{data.materials.filter(item => item.groupId === group.id).length}</td></tr>)}</tbody>
+      </table> : <Empty>Групп пока нет.</Empty>}
     </Panel>
   </>
 }

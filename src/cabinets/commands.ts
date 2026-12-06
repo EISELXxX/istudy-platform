@@ -1,6 +1,6 @@
 import type { Role } from '../roles.ts'
 import { actorFor, canSeeGroup, projectView, walletBalance } from './access.ts'
-import { categories, levels, type Command, type Data } from './model.ts'
+import { categories, isAttendanceMark, levels, type Command, type Data } from './model.ts'
 
 function needed<T>(value: T | undefined, error: string): T {
   if (value === undefined) throw new Error(error)
@@ -98,10 +98,14 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
         if (previous.status !== 'draft' && command.status === 'draft') throw new Error('Опубликованный урок можно отменить.')
       }
       const title = materialTitle(command.title)
-      const values = { groupId: group.id, title, body: command.body.trim().slice(0, 6_000), startsAt: date(command.startsAt), status: command.status }
+      const cancellationReason = command.status === 'cancelled'
+        ? clean(command.cancellationReason ?? '', 'Причина отмены', 500)
+        : undefined
+      const values = { groupId: group.id, title, body: command.body.trim().slice(0, 6_000),
+        startsAt: date(command.startsAt), status: command.status, cancellationReason }
       if (previous) Object.assign(previous, values)
       else data.lessons.push({ ...values, id: crypto.randomUUID() })
-      log(`Занятие обновлено: ${title}`, group.id)
+      log(command.status === 'cancelled' ? `Занятие отменено: ${title}` : `Занятие обновлено: ${title}`, group.id)
       return
     }
     case 'attendance': {
@@ -111,7 +115,7 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
       if (!command.marks.length) throw new Error('Сначала отметьте хотя бы одного ученика.')
       const roster = new Set(data.enrollments.filter(item => item.groupId === lesson.groupId && !item.endedAt).map(item => item.studentId))
       for (const entry of command.marks) {
-        if (!roster.has(entry.studentId) || !['present', 'absent'].includes(entry.status)) throw new Error('Ученик или отметка недоступны для этого занятия.')
+        if (!roster.has(entry.studentId) || !isAttendanceMark(entry.status)) throw new Error('Ученик или отметка недоступны для этого занятия.')
         const previous = data.attendance.find(item => item.lessonId === lesson.id && item.studentId === entry.studentId)
         if (previous) previous.status = entry.status
         else data.attendance.push({ ...entry, lessonId: lesson.id })
@@ -142,6 +146,9 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
           ? prior.rewardId === reward.id
           : !prior.rewardId && prior.delta === delta && prior.reason === reason)) return
         throw new Error('Такой номер операции уже использован.')
+      }
+      if (command.type === 'redeem' && command.expectedPrice !== undefined && command.expectedPrice !== -delta) {
+        throw new Error('Стоимость награды изменилась. Откройте форму заново и проверьте сумму.')
       }
       if (!Number.isSafeInteger(delta) || delta === 0 || Math.abs(delta) > 100_000) throw new Error('Укажите целое число iCoins от 1 до 100 000.')
       if (role === 'teacher' && delta < 0) throw new Error('Преподаватель может только начислять iCoins.')
