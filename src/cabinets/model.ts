@@ -7,7 +7,8 @@ export const demoCoinRules = { homeworkAward: 10, attendanceAward: 5 }
 
 export type Category = typeof categories[number]
 export type Level = typeof levels[number]
-export type StudentStatus = 'active' | 'paused'
+export const studentStatuses = { active: 'Учится', paused: 'На паузе', archived: 'В архиве' } as const
+export type StudentStatus = keyof typeof studentStatuses
 export type LessonStatus = 'draft' | 'scheduled' | 'completed' | 'cancelled'
 export const attendanceStatuses = {
   present: 'Присутствовал',
@@ -59,7 +60,9 @@ export interface Submission extends SubmissionAttempt {
 export interface Attendance { lessonId: string; studentId: string; status: Mark }
 export interface Coin { id: string; studentId: string; authorId: string; delta: number; reason: string; createdAt: string; rewardId?: string }
 export interface Reward { id: string; branchId: string; title: string; price: number }
-export interface Announcement { id: string; groupId: string; authorId: string; title: string; body: string; createdAt: string }
+export type Announcement = {
+  id: string; authorId: string; title: string; body: string; createdAt: string
+} & ({ groupId: string; branchId?: never } | { groupId?: never; branchId: string })
 export interface Attempt { studentId: string; materialId: string; correct: boolean; updatedAt: string }
 export interface TeacherNote { teacherId: string; studentId: string; body: string; updatedAt: string }
 export type TopicStatus = 'planned' | 'covered'
@@ -93,7 +96,7 @@ export type Command =
   | ({ type: 'lesson'; id?: string; groupId: string; startsAt: string; status: LessonStatus; cancellationReason?: string; teacherPlan?: string } & TitleBody)
   | ({ type: 'material'; id?: string; groupId: string; category: Category; lessonId?: string; resourceUrl?: string; copyFromId?: string; addFiles?: Omit<MaterialFile, 'id'>[]; removeFiles?: string[] } & TitleBody)
   | ({ type: 'homework'; groupId: string; dueAt: string; lessonId?: string; studentId?: string; mode?: HomeworkMode; quiz?: readonly QuizQuestion[] } & TitleBody)
-  | ({ type: 'announcement'; groupId: string } & TitleBody)
+  | ({ type: 'announcement' } & ({ groupId: string; audience?: never } | { groupId?: never; audience: 'branch' }) & TitleBody)
   | { type: 'submit'; homeworkId: string; body: string }
   | { type: 'quiz-submit'; homeworkId: string; answers: string[] }
   | { type: 'review'; submissionId: string; feedback: string; result: Review; score?: number; expectedRevision?: number }

@@ -2,7 +2,7 @@ import type { Role } from '../roles.ts'
 import { gradeQuiz, validateQuiz } from './quiz.ts'
 import { materialAssets } from './material-assets.ts'
 import { actorFor, canSeeGroup, groupStudents, isHomeworkRecipient, projectView, walletBalance } from './access.ts'
-import { categories, isAttendanceMark, levels, type Command, type Data, type Review, type Submission, type SubmissionAttempt } from './model.ts'
+import { categories, isAttendanceMark, levels, studentStatuses, type Command, type Data, type Review, type Submission, type SubmissionAttempt } from './model.ts'
 
 function needed<T>(value: T | undefined, error: string): T {
   if (value === undefined) throw new Error(error)
@@ -222,11 +222,13 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
       return
     }
     case 'announcement': {
-      requireRole('teacher')
-      const group = groupFor(command.groupId)
+      requireRole('teacher', 'manager')
+      if (command.audience === 'branch') requireRole('manager')
+      const audience = command.audience === 'branch' ? { branchId: actor.branchId } : { groupId: groupFor(command.groupId).id }
       const title = materialTitle(command.title)
-      data.announcements.unshift({ id: crypto.randomUUID(), groupId: group.id, authorId: actor.id, title, body: clean(command.body, 'Текст объявления'), createdAt: now })
-      log(`Опубликовано объявление: ${title}`, group.id)
+      data.announcements.unshift({ ...audience, id: crypto.randomUUID(), authorId: actor.id, title,
+        body: clean(command.body, 'Текст объявления'), createdAt: now })
+      log(`Опубликовано объявление: ${title}`, audience.groupId)
       return
     }
     case 'coin':
@@ -266,8 +268,9 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
     case 'student': {
       requireRole('manager')
       const existing = command.id ? studentFor(command.id) : undefined
-      const group = command.groupId ? groupFor(command.groupId) : undefined
-      if (command.status !== 'active' && command.status !== 'paused') throw new Error('Выберите статус обучения.')
+      if (!Object.hasOwn(studentStatuses, command.status)) throw new Error('Выберите статус обучения.')
+      if (command.status === 'archived' && !existing) throw new Error('В архив можно перенести только существующий профиль.')
+      const group = command.groupId && command.status !== 'archived' ? groupFor(command.groupId) : undefined
       const name = clean(command.name, 'Имя', 100)
       const id = existing?.id ?? crypto.randomUUID()
       if (existing) Object.assign(existing, { name, status: command.status })

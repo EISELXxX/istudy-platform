@@ -100,3 +100,5 @@
   .org-ledger li, .org-lines li, .org-reward { flex-wrap: wrap; }
   .org-lines li > span { flex-shrink: 1; }
 }
+
+.org-archived { color: var(--ist-color-text-muted); background: var(--ist-color-surface-subtle); }

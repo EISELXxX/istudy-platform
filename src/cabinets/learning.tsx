@@ -223,17 +223,27 @@ function AttendanceSummary({ data, lesson }: { data: View; lesson: Lesson }) {
 }
 
 export function Announcements({ data, run }: { data: View; run: Run }) {
+  const manager = data.actor.role === 'manager'
+  const canPublish = manager || (data.actor.role === 'teacher' && data.groups.length > 0)
+  const audiences = groupOptions(data)
+  if (manager) audiences.unshift(['branch', 'Весь филиал'])
   return <>
-    {data.actor.role === 'teacher' && data.groups.length > 0 && <details className="staff-creation"><summary>Новое объявление</summary>
-      <ActionForm run={run} clear button="Опубликовать объявление" command={form => ({ type: 'announcement', groupId: valueOf(form, 'group'), title: valueOf(form, 'title'), body: valueOf(form, 'body') })}>
-        <SelectField name="group" label="Группа получателей" options={groupOptions(data)} />
+    {canPublish && <details className="staff-creation"><summary>Новое объявление</summary>
+      <ActionForm run={run} clear button="Опубликовать объявление" command={form => {
+        const groupId = valueOf(form, 'group')
+        const message = { type: 'announcement' as const, title: valueOf(form, 'title'), body: valueOf(form, 'body') }
+        return manager && groupId === 'branch' ? { ...message, audience: 'branch' } : { ...message, groupId }
+      }}>
+        <SelectField name="group" label={manager ? 'Получатели объявления' : 'Группа получателей'} options={audiences}
+          optional={manager ? 'Выберите получателей' : undefined} />
         <TextField name="title" label="Заголовок объявления" />
         <TextField name="body" label="Текст объявления" multiline />
       </ActionForm>
     </details>}
-    <Panel title="Объявления группы">
+    <Panel title={manager ? 'Объявления филиала' : 'Объявления'}>
       {data.announcements.length ? data.announcements.map(item => <article className="cab-record" key={item.id}>
-        <h3>{item.title}</h3><p className="cab-text">{item.body}</p><p className="cab-muted">{formatDate(item.createdAt)} · {groupName(data, item.groupId)}</p>
+        <h3>{item.title}</h3><p className="cab-text">{item.body}</p>
+        <p className="cab-muted">{formatDate(item.createdAt)} · {item.groupId ? groupName(data, item.groupId) : 'Весь филиал'}</p>
       </article>) : <Empty>Объявлений пока нет.</Empty>}
     </Panel>
   </>

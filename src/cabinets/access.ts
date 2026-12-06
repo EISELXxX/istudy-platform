@@ -63,7 +63,9 @@ export function projectView(data: Data, role: Role): View {
     attendance: data.attendance.filter(item => lessonIds.has(item.lessonId) && (actor.role !== 'student' || item.studentId === actor.id)),
     coins: data.coins.filter(item => canSeeStudent(item.studentId)),
     rewards: actor.role === 'teacher' ? [] : data.rewards.filter(item => item.branchId === actor.branchId),
-    announcements: data.announcements.filter(item => groupIds.has(item.groupId)),
+    announcements: data.announcements.filter(item => item.groupId
+      ? groupIds.has(item.groupId)
+      : item.branchId === actor.branchId && actor.status !== 'archived'),
     attempts: data.attempts.filter(item => item.studentId === actor.id && materialIds.has(item.materialId)),
     activity: actor.role === 'student' ? [] : data.activity.filter(item => item.branchId === actor.branchId
       && (actor.role === 'manager' || item.actorId === actor.id || (item.groupId && groupIds.has(item.groupId)))),

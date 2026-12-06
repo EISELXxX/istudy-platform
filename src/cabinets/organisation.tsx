@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from 'react-router'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { teacherStudentRecord, walletBalance } from './access'
-import { attendanceStatuses, demoCoinRules, levels, type Command, type Group, type Level, type Reward, type StudentStatus, type User, type View } from './model'
+import { attendanceStatuses, demoCoinRules, levels, studentStatuses, type Command, type Group, type Level, type Reward, type StudentStatus, type User, type View } from './model'
 import { WorkshopIcon } from './WorkshopIcon'
 import { ActionForm, Empty, Panel, SelectField, TextField, formatDate, groupOptions, submissionStatuses, upcoming, userName, valueOf, type Run } from './ui'
 import { TeacherGroupTools } from './TeacherGroupTools'
@@ -20,8 +20,15 @@ function Fold({ title, children, icon }: { title: string; children: ReactNode; i
   </details>
 }
 
-function Status({ value }: { value?: StudentStatus }) {
-  return <span className={'org-status ' + (value === 'active' ? 'org-active' : 'org-paused')}>{value === 'active' ? 'Учится' : 'На паузе'}</span>
+function Status({ value = 'active' }: { value?: StudentStatus }) {
+  return <span className={'org-status ' + (value === 'active' ? 'org-active' : value === 'archived' ? 'org-archived' : 'org-paused')}>{studentStatuses[value]}</span>
+}
+
+function rosterGroup(data: View, student: User) {
+  if (student.status !== 'archived') return groupFor(data, student.id)
+  const last = data.enrollments.filter(entry => entry.studentId === student.id)
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0]
+  return data.groups.find(group => group.id === last?.groupId)
 }
 
 export function GroupsPage({ data, run }: { data: View; run: Run }) {
@@ -123,6 +130,7 @@ export function StudentsPage({ data, run }: { data: View; run: Run }) {
   const query = params.get('q') ?? ''
   const status = params.get('status') ?? ''
   const group = params.get('group') ?? ''
+  const course = params.get('course') ?? ''
   function change(key: string, value: string) {
     const next = new URLSearchParams(params)
     if (value) next.set(key, value)
@@ -133,23 +141,31 @@ export function StudentsPage({ data, run }: { data: View; run: Run }) {
   const student = students.find(user => user.id === params.get('student'))
   const visible = students.filter(item => item.name.toLowerCase().includes(query.trim().toLowerCase())
     && (!status || item.status === status)
-    && (!group || enrollmentFor(data, item.id)?.groupId === group))
+    && (!group || rosterGroup(data, item)?.id === group)
+    && (!course || rosterGroup(data, item)?.courseId === course))
 
   if (student) {
     const origin = new URLSearchParams(params)
     origin.delete('student')
-    const enrolled = groupFor(data, student.id)
+    const enrolled = rosterGroup(data, student)
+    const history = data.enrollments.filter(entry => entry.studentId === student.id).sort((a, b) => b.startedAt.localeCompare(a.startedAt))
     return <>
       <Link className="text-link org-back" to={{ search: origin.toString() }}>← К списку учеников</Link>
       <Panel title={student.name}>
         <Status value={student.status} />
         <dl className="org-facts">
-          <div><dt>Группа</dt><dd>{enrolled?.title ?? 'Без группы'}</dd></div>
+          <div><dt>{student.status === 'archived' ? 'Последняя группа' : 'Группа'}</dt><dd>{enrolled?.title ?? 'Без группы'}</dd></div>
           {enrolled && <div><dt>Преподаватель</dt><dd>{userName(data, enrolled.teacherId)}</dd></div>}
           <div><dt>Баланс</dt><dd>{walletBalance(data, student.id)} iCoins</dd></div>
         </dl>
       </Panel>
-      <Fold title="Изменить профиль" icon="profile"><StudentEditor data={data} run={run} student={student} /></Fold>
+      <Fold title="Изменить профиль" icon="profile"><StudentEditor key={student.id} data={data} run={run} student={student} /></Fold>
+      <Panel title="История зачислений">
+        {history.length ? <ul className="org-lines">{history.map(entry => <li key={entry.groupId + entry.startedAt}>
+          <strong>{data.groups.find(item => item.id === entry.groupId)?.title ?? 'Группа'}</strong>
+          <span>{formatDate(entry.startedAt)} — {entry.endedAt ? formatDate(entry.endedAt) : 'сейчас'}</span>
+        </li>)}</ul> : <Empty>Зачислений пока нет.</Empty>}
+      </Panel>
     </>
   }
   return <>
@@ -157,10 +173,13 @@ export function StudentsPage({ data, run }: { data: View; run: Run }) {
       <div className="cab-filter org-filter">
         <label className="cab-field">Поиск ученика<input type="search" placeholder="Имя или фамилия" value={query} onChange={event => change('q', event.target.value)} /></label>
         <label className="cab-field">Статус<select value={status} onChange={event => change('status', event.target.value)}>
-          <option value="">Все статусы</option><option value="active">Учится</option><option value="paused">На паузе</option>
+          <option value="">Все статусы</option>{Object.entries(studentStatuses).map(([value, title]) => <option key={value} value={value}>{title}</option>)}
         </select></label>
         <label className="cab-field">Группа<select value={group} onChange={event => change('group', event.target.value)}>
           <option value="">Все группы</option>{data.groups.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+        </select></label>
+        <label className="cab-field">Курс<select value={course} onChange={event => change('course', event.target.value)}>
+          <option value="">Все курсы</option>{data.courses.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
         </select></label>
       </div>
       <p className="org-result" role="status">Учеников в списке · {visible.length}</p>
@@ -170,7 +189,7 @@ export function StudentsPage({ data, run }: { data: View; run: Run }) {
           const profile = new URLSearchParams(params)
           profile.set('student', user.id)
           return <tr key={user.id}><th scope="row"><Link className="org-link" to={{ search: profile.toString() }}>{user.name}</Link></th>
-            <td>{groupFor(data, user.id)?.title ?? 'Без группы'}</td><td><Status value={user.status} /></td>
+            <td>{rosterGroup(data, user)?.title ?? 'Без группы'}</td><td><Status value={user.status} /></td>
             <td className="org-amount">{walletBalance(data, user.id)}<span className="org-mobile-label"> iCoins</span></td></tr>
         })}</tbody>
       </table> : <Empty>По выбранным условиям учеников нет.</Empty>}
@@ -184,7 +203,8 @@ function StudentEditor({ data, run, student }: { data: View; run: Run; student?:
     type: 'student', id: student?.id, name: valueOf(form, 'name'), status: valueOf(form, 'status') as StudentStatus, groupId: valueOf(form, 'group') || undefined,
   })}>
     <TextField name="name" label="Вымышленное имя ученика" initial={student?.name} />
-    <SelectField name="status" label="Статус обучения" options={[['active', 'Учится'], ['paused', 'На паузе']]} initial={student?.status} />
+    <SelectField name="status" label="Статус обучения" options={Object.entries(studentStatuses).filter(([value]) => student || value !== 'archived')} initial={student?.status} />
+    {student && <p className="cab-muted">Статус «В архиве» закрывает текущее зачисление. История обучения сохранится.</p>}
     <SelectField name="group" label="Учебная группа" optional="Без группы" options={groupOptions(data)} initial={student && enrollmentFor(data, student.id)?.groupId} />
   </ActionForm>
 }

@@ -298,3 +298,40 @@ test('quizzes validate the answer key, hide it from students, and grade exactly 
   await assert.rejects(store.run('student', { type: 'quiz-submit', homeworkId: task.id, answers: ['run', 'went'] }), /уже сдан/i)
   await store.close()
 })
+
+
+test('a manager sends group and branch announcements without crossing branch boundaries', async () => {
+  const store = createCabinetStore('manager-announcements')
+  const message = { type: 'announcement', title: 'Расписание на декабрь', body: 'Проверьте расписание.' } as const
+  await assert.rejects(store.run('student', { ...message, groupId: 'evening' }), /недоступно/i)
+  await assert.rejects(store.run('teacher', { ...message, audience: 'branch' }), /недоступно/i)
+  await assert.rejects(store.run('manager', { ...message, groupId: 'other-group' }), /группа недоступна/i)
+  await store.run('manager', { ...message, groupId: 'evening' })
+  await store.run('manager', { ...message, audience: 'branch', title: 'Всем филиала' })
+  const student = await store.read('student')
+  assert.equal(student.announcements.find(item => item.title === 'Расписание на декабрь')?.groupId, 'evening')
+  assert.equal(student.announcements.find(item => item.title === 'Всем филиала')?.branchId, 'north')
+  assert.ok((await store.read('teacher')).announcements.some(item => item.title === 'Всем филиала'))
+  await store.close()
+})
+
+test('archiving a student closes enrollment, preserves history, and allows reactivation', async () => {
+  const store = createCabinetStore('student-archive')
+  await assert.rejects(store.run('manager', {
+    type: 'student', id: 'other-student', name: 'Foreign student', status: 'archived',
+  }), /ученик недоступен/i)
+  await assert.rejects(store.run('manager', {
+    type: 'student', name: 'New archived student', status: 'archived',
+  }), /действующий профиль|существующий профиль/i)
+  await store.run('manager', { type: 'student', id: 'ayan', name: 'Аян Садыков', status: 'archived' })
+  const manager = await store.read('manager')
+  assert.equal(manager.users.find(item => item.id === 'ayan')?.status, 'archived')
+  assert.ok(manager.enrollments.find(item => item.studentId === 'ayan' && item.groupId === 'evening')?.endedAt)
+  assert.ok(manager.attendance.some(item => item.studentId === 'ayan'))
+  assert.ok(manager.coins.some(item => item.studentId === 'ayan'))
+  assert.equal((await store.read('teacher')).users.some(item => item.id === 'ayan'), false)
+  await store.run('manager', { type: 'student', id: 'ayan', name: 'Аян Садыков', groupId: 'evening', status: 'active' })
+  assert.equal((await store.read('manager')).enrollments.filter(item => item.studentId === 'ayan').length, 2)
+  assert.ok((await store.read('student')).groups.some(item => item.id === 'evening'))
+  await store.close()
+})
