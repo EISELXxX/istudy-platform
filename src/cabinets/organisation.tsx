@@ -1,9 +1,9 @@
 import { Link, useSearchParams } from 'react-router'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { walletBalance } from './access'
-import { demoCoinRules, levels, type Command, type Group, type Level, type Reward, type StudentStatus, type User, type View } from './model'
+import { teacherStudentRecord, walletBalance } from './access'
+import { attendanceStatuses, demoCoinRules, levels, type Command, type Group, type Level, type Reward, type StudentStatus, type User, type View } from './model'
 import { WorkshopIcon } from './WorkshopIcon'
-import { ActionForm, Empty, Panel, SelectField, TextField, formatDate, groupOptions, upcoming, userName, valueOf, type Run } from './ui'
+import { ActionForm, Empty, Panel, SelectField, TextField, formatDate, groupOptions, submissionStatuses, upcoming, userName, valueOf, type Run } from './ui'
 import './organisation.css'
 
 const studentsIn = (data: View) => data.users.filter(user => user.role === 'student')
@@ -25,19 +25,31 @@ function Status({ value }: { value?: StudentStatus }) {
 
 export function GroupsPage({ data, run }: { data: View; run: Run }) {
   const manager = data.actor.role === 'manager'
+  const [params] = useSearchParams()
+  const studentId = params.get('student')
+  if (data.actor.role === 'teacher' && studentId) {
+    const record = teacherStudentRecord(data, studentId)
+    const group = record?.enrollments.find(entry => !entry.endedAt)?.groupId
+    const back = '/cabinet/teacher/groups' + (group ? '?group=' + encodeURIComponent(group) : '')
+    return <>
+      <Link className="text-link" to={back}>← К списку группы</Link>
+      {record ? <TeacherStudentProfile data={data} record={record} />
+        : <Panel title="Карточка ученика"><Empty>Ученик недоступен в ваших группах.</Empty></Panel>}
+    </>
+  }
   return <>
     <Panel title={data.branches[0]?.title ?? 'Учебные группы'}>
       <div className="org-groups">
         {data.groups.length ? data.groups.map(group => {
           const roster = studentsIn(data).filter(student => enrollmentFor(data, student.id)?.groupId === group.id)
-          return <details className="org-group" key={group.id}>
+          return <details className="org-group" key={group.id} open={params.get('group') === group.id || undefined}>
             <summary><span className="org-level">{group.level}</span>
               <span className="org-group-name"><strong>{group.title}</strong><small>{userName(data, group.teacherId)}</small></span>
               <span className="org-count">Учеников · {roster.length}</span></summary>
             <div className="org-group-body">
               {!manager && <Link className="text-link" to={'/cabinet/teacher/library/new?group=' + encodeURIComponent(group.id)}>Новый материал для группы</Link>}
               {roster.length ? <ul className="org-lines">{roster.map(student => <li key={student.id}>
-                <div>{manager ? <Link className="org-link" to={'/cabinet/manager/students?student=' + encodeURIComponent(student.id)}>{student.name}</Link> : <strong>{student.name}</strong>}
+                <div>{manager ? <Link className="org-link" to={'/cabinet/manager/students?student=' + encodeURIComponent(student.id)}>{student.name}</Link> : <Link className="org-link" to={'/cabinet/teacher/groups?student=' + encodeURIComponent(student.id)}>{student.name}</Link>}
                   <small>{student.status === 'active' ? 'Учится' : 'На паузе'}</small></div>
                 <span>{walletBalance(data, student.id)} iCoins</span>
               </li>)}</ul> : <Empty>В группе пока нет учеников.</Empty>}
@@ -48,6 +60,36 @@ export function GroupsPage({ data, run }: { data: View; run: Run }) {
       </div>
     </Panel>
     {manager && <Fold title="Новая учебная группа" icon="groups"><GroupEditor data={data} run={run} /></Fold>}
+  </>
+}
+
+function TeacherStudentProfile({ data, record }: {
+  data: View; record: NonNullable<ReturnType<typeof teacherStudentRecord>>
+}) {
+  const { student, enrollments, attendance, submissions } = record
+  return <>
+    <Panel title={student.name}>
+      <Status value={student.status} />
+      <h3>История обучения</h3>
+      <ul className="org-lines">{enrollments.map(entry => <li key={entry.groupId + entry.startedAt}>
+        <strong>{data.groups.find(group => group.id === entry.groupId)?.title}</strong>
+        <span>{formatDate(entry.startedAt)} — {entry.endedAt ? formatDate(entry.endedAt) : 'по настоящее время'}</span>
+      </li>)}</ul>
+    </Panel>
+    <Panel title="Посещаемость">
+      {attendance.length ? <ul className="org-lines">{attendance.map(mark => {
+        const lesson = data.lessons.find(item => item.id === mark.lessonId)!
+        return <li key={lesson.id}><div><strong>{lesson.title}</strong><small>{formatDate(lesson.startsAt)}</small></div>
+          <span>{attendanceStatuses[mark.status]}</span></li>
+      })}</ul> : <Empty>Отметок пока нет.</Empty>}
+    </Panel>
+    <Panel title="Домашние работы">
+      {submissions.length ? <ul className="org-lines">{submissions.map(answer => {
+        const task = data.homework.find(item => item.id === answer.homeworkId)!
+        return <li key={answer.id}><div><strong>{task.title}</strong><small>{formatDate(answer.updatedAt)}</small></div>
+          <span>{submissionStatuses[answer.status]}</span></li>
+      })}</ul> : <Empty>Сданных работ пока нет.</Empty>}
+    </Panel>
   </>
 }
 

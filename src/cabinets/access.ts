@@ -56,3 +56,23 @@ export function projectView(data: Data, role: Role): View {
       && (actor.role === 'manager' || item.actorId === actor.id || (item.groupId && groupIds.has(item.groupId)))),
   }
 }
+
+export function teacherStudentRecord(data: View, studentId: string) {
+  if (data.actor.role !== 'teacher') return undefined
+  const groups = new Set(data.groups.filter(group => group.teacherId === data.actor.id).map(group => group.id))
+  const enrollments = data.enrollments.filter(entry => entry.studentId === studentId && groups.has(entry.groupId))
+  if (!enrollments.some(entry => !entry.endedAt)) return undefined
+  const student = data.users.find(user => user.id === studentId && user.role === 'student')
+  if (!student) return undefined
+
+  const groupIds = new Set(enrollments.map(entry => entry.groupId))
+  const lessonIds = new Set(data.lessons.filter(lesson => groupIds.has(lesson.groupId)).map(lesson => lesson.id))
+  const homeworkIds = new Set(data.homework.filter(task => groupIds.has(task.groupId)).map(task => task.id))
+  return {
+    student,
+    enrollments: enrollments.sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
+    attendance: data.attendance.filter(mark => mark.studentId === studentId && lessonIds.has(mark.lessonId)),
+    submissions: data.submissions.filter(answer => answer.studentId === studentId && homeworkIds.has(answer.homeworkId))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+  }
+}

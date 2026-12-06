@@ -1,3 +1,5 @@
+import { projectView, teacherStudentRecord } from '../src/cabinets/access.ts'
+import { seedData } from '../src/cabinets/seed.ts'
 import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -161,4 +163,18 @@ test('cancellation requires a reason and publishes it only to the affected lesso
   await store.run('manager', { ...command, status: 'scheduled' })
   assert.equal((await store.read('student')).lessons.find(item => item.id === 'listening')?.cancellationReason, undefined)
   await store.close()
+})
+
+test('teacher student records use only their own group history and lose access after transfer', async () => {
+  const data = seedData()
+  const teacher = () => projectView(data, 'teacher')
+  const record = teacherStudentRecord(teacher(), 'ayan')
+  assert.equal(record?.student.name, 'Аян Садыков')
+  assert.deepEqual(record?.attendance.map(mark => mark.status), ['present'])
+  assert.deepEqual(record?.enrollments.map(entry => entry.groupId), ['evening'])
+  assert.equal(teacherStudentRecord(teacher(), 'other-student'), undefined)
+  assert.equal(teacherStudentRecord(projectView(data, 'manager'), 'ayan'), undefined)
+  const enrollment = data.enrollments.find(entry => entry.studentId === 'ayan')!
+  enrollment.endedAt = new Date().toISOString()
+  assert.equal(teacherStudentRecord(teacher(), 'ayan'), undefined)
 })
