@@ -273,7 +273,7 @@ function RewardEditor({ reward, run }: { reward?: Reward; run: Run }) {
 }
 
 export function Analytics({ data }: { data: View }) {
-  const attended = data.attendance.filter(item => item.status === 'present').length
+  const attended = data.attendance.filter(item => item.status !== 'absent').length
   const credits = data.coins.filter(item => item.delta > 0).reduce((total, item) => total + item.delta, 0)
   const debits = data.coins.filter(item => item.delta < 0).reduce((total, item) => total - item.delta, 0)
   return <>

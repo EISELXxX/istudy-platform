@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { answerPath, ReviewAnswer, ReviewQueue, Status } from './HomeworkReview'
 import { Practice } from './materials'
 export { Library } from './materials'
-import type { Lesson, LessonStatus, Material, View } from './model'
+import { attendanceStatuses, isAttendanceMark, type Lesson, type LessonStatus, type Material, type View } from './model'
 import { ActionForm, Empty, Panel, SelectField, TextField, formatDate, groupName, groupOptions, inputDate, lessonStatuses, localDate, submissionStatuses, upcoming, userName, valueOf, type Run } from './ui'
 
 function useOpenRow(prefix: string, id: string | null) {
@@ -137,26 +137,52 @@ export function HomeworkPage({ data, run }: { data: View; run: Run }) {
 }
 
 export function AttendancePage({ data, run }: { data: View; run: Run }) {
-  const lessons = data.lessons.filter(item => item.status === 'completed' || item.status === 'scheduled')
+  const [params, setParams] = useSearchParams()
+  const groupFilterId = useId()
+  const manager = data.actor.role === 'manager'
+  const group = params.get('group') ?? ''
+  const lessons = data.lessons
+    .filter(item => (item.status === 'completed' || item.status === 'scheduled') && (!manager || !group || item.groupId === group))
+    .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
+
   return <Panel title="Журнал занятий">
+    {manager && <div className="cab-filter">
+      <div className="cab-field"><label htmlFor={groupFilterId}>Группа</label>
+        <select id={groupFilterId} value={group} onChange={event => setParams(event.target.value ? { group: event.target.value } : {}, { replace: true })}>
+          <option value="">Все группы</option>
+          {groupOptions(data).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+        </select>
+      </div>
+    </div>}
     {lessons.length ? lessons.map(lesson => {
       const members = data.enrollments.filter(item => item.groupId === lesson.groupId && !item.endedAt)
       return <details className="cab-item" key={lesson.id}>
         <summary><strong>{lesson.title}</strong> <span>{formatDate(lesson.startsAt)} · {groupName(data, lesson.groupId)}</span></summary>
         <div className="cab-detail">
-          {members.length ? <ActionForm run={run} button="Сохранить посещаемость"
+          {manager ? <AttendanceSummary data={data} lesson={lesson} /> : members.length ? <ActionForm run={run} button="Сохранить посещаемость"
             command={form => ({ type: 'attendance', lessonId: lesson.id, marks: members.flatMap(({ studentId }) => {
               const status = valueOf(form, studentId)
-              return status === 'present' || status === 'absent' ? [{ studentId, status }] : []
+              return isAttendanceMark(status) ? [{ studentId, status }] : []
             }) })}>
             {members.map(({ studentId }) => <SelectField key={studentId} name={studentId} label={userName(data, studentId)} optional="Без изменений"
               initial={data.attendance.find(mark => mark.lessonId === lesson.id && mark.studentId === studentId)?.status}
-              options={[['present', 'Присутствовал'], ['absent', 'Отсутствовал']]} />)}
+              options={Object.entries(attendanceStatuses)} />)}
           </ActionForm> : <Empty>В группе пока нет учеников.</Empty>}
         </div>
       </details>
     }) : <Empty>Опубликованных занятий пока нет.</Empty>}
   </Panel>
+}
+
+function AttendanceSummary({ data, lesson }: { data: View; lesson: Lesson }) {
+  const marks = data.attendance.filter(item => item.lessonId === lesson.id)
+  if (!marks.length) return <Empty>Отметок пока нет.</Empty>
+  return <ul className="staff-list" aria-label="Отметки учеников">
+    {marks.map(mark => <li className="staff-event" key={mark.studentId}>
+      <strong>{userName(data, mark.studentId)}</strong>
+      <span>{attendanceStatuses[mark.status]}</span>
+    </li>)}
+  </ul>
 }
 
 export function Announcements({ data, run }: { data: View; run: Run }) {

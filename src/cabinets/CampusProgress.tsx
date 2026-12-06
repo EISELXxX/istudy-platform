@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import type { View } from './model'
+import { attendanceStatuses, type View } from './model'
 import { formatDate } from './ui'
 import './progress.css'
 
@@ -22,7 +22,7 @@ export function CampusProgress({ data }: { data: View }) {
     (lessons.get(b.lessonId)?.startsAt ?? '').localeCompare(lessons.get(a.lessonId)?.startsAt ?? ''))
   return <div className="progress-page">
     <div className="progress-band">
-      <Metric label="Посещаемость" value={marks.filter(item => item.status === 'present').length}
+      <Metric label="Посещаемость" value={marks.filter(item => item.status !== 'absent').length}
         total={marks.length} detail="Посещено из отмеченных занятий" to="/cabinet/student/lessons" />
       <Metric label="Домашние работы" value={data.submissions.filter(item => item.status === 'accepted').length}
         total={data.homework.length} detail="Принято из назначенных заданий" to="/cabinet/student/homework" />
@@ -34,8 +34,8 @@ export function CampusProgress({ data }: { data: View }) {
         const lesson = lessons.get(mark.lessonId)
         return <li key={mark.lessonId}><div><strong>{lesson?.title ?? 'Занятие'}</strong>
           {lesson && <time dateTime={lesson.startsAt}>{formatDate(lesson.startsAt)}</time>}</div>
-          <span className={mark.status === 'present' ? 'progress-present' : 'progress-absent'}>
-            {mark.status === 'present' ? 'Присутствовал' : 'Отсутствовал'}</span>
+          <span className={'progress-' + mark.status}>
+            {attendanceStatuses[mark.status]}</span>
         </li>
       })}</ul> : <p>Здесь появятся занятия, на которых преподаватель отметит посещаемость.</p>}
     </section>

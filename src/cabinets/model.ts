@@ -9,7 +9,16 @@ export type Category = typeof categories[number]
 export type Level = typeof levels[number]
 export type StudentStatus = 'active' | 'paused'
 export type LessonStatus = 'draft' | 'scheduled' | 'completed' | 'cancelled'
-export type Mark = 'present' | 'absent'
+export const attendanceStatuses = {
+  present: 'Присутствовал',
+  late: 'Опоздал',
+  absent: 'Отсутствовал',
+} as const
+export type Mark = keyof typeof attendanceStatuses
+
+export function isAttendanceMark(value: string): value is Mark {
+  return Object.hasOwn(attendanceStatuses, value)
+}
 export type Review = 'revise' | 'accepted'
 
 export interface User {

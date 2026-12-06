@@ -123,3 +123,25 @@ test('reward redemption uses the price the manager confirmed across two tabs', a
     await catalogue.close()
   }
 })
+
+test('late attendance persists and stays scoped to lesson, student and branch', async () => {
+  const name = 'late-attendance-test'
+  const store = createCabinetStore(name)
+  const command = { type: 'attendance', lessonId: 'reading', marks: [{ studentId: 'ayan', status: 'late' }] } as const
+  await assert.rejects(store.run('manager', { ...command, marks: [...command.marks] }), /недоступно/i)
+  await assert.rejects(store.run('student', { ...command, marks: [...command.marks] }), /недоступно/i)
+  await store.run('teacher', { ...command, marks: [...command.marks] })
+  await assert.rejects(store.run('teacher', {
+    ...command, marks: [{ studentId: 'ayan', status: 'absent' }, { studentId: 'other-student', status: 'late' }],
+  }), /недоступны/i)
+  await store.close()
+  const reopened = createCabinetStore(name)
+  const student = await reopened.read('student')
+  const manager = await reopened.read('manager')
+  assert.deepEqual(student.attendance.filter(mark => mark.lessonId === 'reading'), [
+    { lessonId: 'reading', studentId: 'ayan', status: 'late' },
+  ])
+  assert.equal(manager.attendance.find(mark => mark.lessonId === 'reading' && mark.studentId === 'aliya')?.status, 'absent')
+  assert.equal(manager.attendance.find(mark => mark.lessonId === 'reading' && mark.studentId === 'ayan')?.status, 'late')
+  await reopened.close()
+})

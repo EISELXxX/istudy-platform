@@ -1,6 +1,6 @@
 import type { Role } from '../roles.ts'
 import { actorFor, canSeeGroup, projectView, walletBalance } from './access.ts'
-import { categories, levels, type Command, type Data } from './model.ts'
+import { categories, isAttendanceMark, levels, type Command, type Data } from './model.ts'
 
 function needed<T>(value: T | undefined, error: string): T {
   if (value === undefined) throw new Error(error)
@@ -111,7 +111,7 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
       if (!command.marks.length) throw new Error('Сначала отметьте хотя бы одного ученика.')
       const roster = new Set(data.enrollments.filter(item => item.groupId === lesson.groupId && !item.endedAt).map(item => item.studentId))
       for (const entry of command.marks) {
-        if (!roster.has(entry.studentId) || !['present', 'absent'].includes(entry.status)) throw new Error('Ученик или отметка недоступны для этого занятия.')
+        if (!roster.has(entry.studentId) || !isAttendanceMark(entry.status)) throw new Error('Ученик или отметка недоступны для этого занятия.')
         const previous = data.attendance.find(item => item.lessonId === lesson.id && item.studentId === entry.studentId)
         if (previous) previous.status = entry.status
         else data.attendance.push({ ...entry, lessonId: lesson.id })
