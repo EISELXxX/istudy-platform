@@ -4,8 +4,7 @@ import { Link, useLocation } from 'react-router'
 export function Brand() {
   return (
     <Link className="brand" to="/" aria-label="iStudy — главная">
-      <span className="brand-mark" aria-hidden="true">i</span>
-      <span>iStudy<span className="brand-dot">.</span></span>
+      <span aria-hidden="true"><span className="brand-initial">ı</span>STUDY</span>
     </Link>
   )
 }
@@ -26,6 +25,7 @@ export function Page({ title, children }: { title: string; children: ReactNode }
 export function Footer() {
   const { pathname } = useLocation()
 
+  if (pathname.startsWith('/cabinet/')) return null
   return (
     <footer className="site-footer">
       <div className="container footer-inner">

@@ -16,7 +16,7 @@
 .ws-links a, .ws-switch {display:flex; gap:.7rem; align-items:center; min-height:2.75rem; padding:.55rem .72rem; color:#344c5a; border-radius:.35rem; font-size:.94rem; font-weight:540; text-decoration:none;}
 .ws-links svg, .ws-switch svg {flex:none;}
 .ws-links a:hover, .ws-switch:hover {background:#e7ebe6;}
-.ws-links a[aria-current=page] {color:var(--primary); background:#dce8e7; box-shadow:inset 3px 0 var(--primary); font-weight:700;}
+.ws-links a[aria-current=page] {color:var(--primary); background:var(--ist-color-nav-active); box-shadow:inset 3px 0 var(--primary); font-weight:700;}
 .ws-account {border-top:1px solid var(--line); padding:1rem;}
 .ws-person {display:flex; align-items:center; gap:.65rem; min-width:0;}
 .ws-person strong,.ws-person small {display:block; overflow-wrap:anywhere;}
@@ -72,3 +72,98 @@
 
 .ws-frame .button-primary:focus-visible {outline-offset:3px;}
 .ws-frame .today-calendar :focus-visible {outline-color:var(--ist-color-focus-on-dark);}
+
+/* Electric Campus: night rail, quiet working surface and a single active tab. */
+.ws-rail {background:var(--campus-night); color:#fff; border-right:0;}
+.ws-rail .ws-brand, .ws-rail .ws-account {border-color:#303056;}
+.ws-brand {height:5rem;padding:0 1.45rem;}
+.ws-rail .brand {color:#fff;font-size:1.95rem;}
+.ws-rail-body {padding:1.7rem .8rem;}
+.ws-label {margin-left:.8rem; color:#bcbbdf;letter-spacing:.1em;font-size:.69rem;}
+.ws-rail .ws-links {gap:.2rem;}
+.ws-rail .ws-links a,.ws-rail .ws-switch {color:#e2e2f6;font-size:.9rem;font-weight:400;}
+.ws-rail .ws-links a:hover,.ws-rail .ws-switch:hover {background:#28284f;color:#fff;}
+.ws-rail .ws-links a[aria-current=page] {background:var(--primary);color:white;box-shadow:none;}
+.ws-rail :focus-visible {outline-color:var(--campus-warm);}
+.ws-rail .ws-person small {color:#c2c2da;}
+.ws-rail .ws-avatar {background:#2e295c;color:white;border-color:#514c7f;}
+.ws-divider {display:block;height:1px;background:#303056;margin:.85rem .65rem;}
+.ws-account {padding:1.1rem 1.35rem .8rem;}
+.ws-account .ws-switch {font-size:.82rem;padding-left:0;}
+.ws-topbar {height:4.2rem;}
+.ws-crumb {gap:.72rem;}
+.ws-crumb span[aria-hidden] {color:#77798f;}
+.ws-demo {background:var(--ist-color-nav-active);border:0;border-radius:.25rem;color:#4836a2;padding:.28rem .65rem;}
+.ws-demo::before {background:var(--primary);}
+.ws-home {text-decoration:none;gap:.4rem;}
+.ws-home:hover {text-decoration:underline;}
+.ws-content {padding-top:clamp(1.65rem,2.5vw,2.75rem);}
+.ws-content > h1 {font:700 clamp(2.3rem,4vw,3.65rem)/1.02 var(--campus-display);letter-spacing:-.025em;}
+.ws-footnote {margin-top:auto;padding:1.25rem clamp(1rem,3.5vw,3.4rem);text-align:right;color:var(--muted);font-size:.75rem;}
+.ws-frame .cab-panel {border:1px solid var(--line);border-radius:.65rem;padding:clamp(1rem,2.2vw,1.75rem);}
+.ws-frame .cab-panel > h2 {color:var(--campus-night);font:700 clamp(1.4rem,2vw,1.8rem)/1.15 var(--campus-display);}
+.ws-frame .cab-form {gap:.9rem;}
+.ws-frame .cab-field {color:var(--ist-color-text);}
+.ws-frame .cab-item summary {min-height:44px;align-content:center;}
+.ws-frame .cab-item summary:hover {color:var(--primary);}
+.ws-frame .cab-stat-grid {gap:1px;background:var(--line);border:1px solid var(--line);border-radius:.5rem;overflow:hidden;}
+.ws-frame .cab-stat-grid > div {border-radius:0;background:#fafaff;padding:.95rem 1.05rem;}
+.ws-frame .cab-stat-grid dt {color:var(--muted);font-size:.85rem;}
+.ws-frame .cab-stat-grid dd {font:700 clamp(1.75rem,3vw,2.55rem)/1.1 var(--campus-display);color:var(--campus-night);font-variant-numeric:tabular-nums;}
+.ws-frame .cab-transaction strong:last-child,.ws-frame .cab-balance {font-variant-numeric:tabular-nums;}
+.ws-frame .cab-balance {font-family:var(--campus-display);font-size:2.8rem;color:var(--primary);}
+.ws-frame .cab-review {background:#f6f5ff;}
+.ws-frame .cab-content > .cab-error {margin-block:.5rem;}
+.ws-dialog .ws-links a:hover,.ws-dialog .ws-switch:hover {background:var(--ist-color-nav-active);}
+.ws-dialog .ws-links a[aria-current=page] {background:var(--ist-color-nav-active);color:var(--primary);}
+@media(max-width:1023px){
+  .ws-topbar {height:3.75rem;}
+}
+@media(max-width:639px){
+  .ws-mobile-brand .brand {font-size:1.5rem;}
+  .ws-footnote {text-align:left;}
+}
+
+/* The student's wallet has one statement header followed by a signed ledger. */
+.ws-student [data-section="coins"] .cab-panel:has(.cab-balance) {
+  position:relative;
+  overflow:hidden;
+  padding:clamp(1.3rem,3.3vw,2.6rem);
+  color:var(--campus-night);
+  background:#ffebcc;
+  border-color:#e7cba4;
+}
+.ws-student [data-section="coins"] .cab-panel:has(.cab-balance)::after {
+  content:"i";
+  position:absolute;
+  right:clamp(1.25rem,5vw,4.5rem);
+  top:50%;
+  transform:translateY(-50%) rotate(-12deg);
+  width:clamp(3.5rem,6vw,5rem);
+  aspect-ratio:1;
+  display:grid;
+  place-items:center;
+  border-radius:50%;
+  background:var(--campus-warm);
+  color:var(--campus-night);
+  font:italic 700 2.5rem/1 Georgia,serif;
+  box-shadow:inset 0 0 0 3px #fbb35e,inset 0 0 0 5px #955612,4px 4px 0 #c37820;
+}
+.ws-student [data-section="coins"] .cab-balance {
+  color:var(--campus-night);
+  font-size:clamp(2.5rem,4.8vw,4.1rem);
+  line-height:1.12;
+  padding-inline-end:5rem;
+}
+.ws-frame .cab-transaction {padding-block:.9rem;align-items:center;}
+.ws-frame .cab-transaction > strong {padding:.15rem .55rem;color:#4d3c22;background:#fff4df;border-radius:.3rem;}
+.ws-frame [data-section="progress"] .cab-stat-grid {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));
+}
+.ws-frame [data-section="progress"] .cab-stat-grid dd {color:var(--primary);}
+.ws-frame [data-section="announcements"] .cab-record {padding:.95rem .2rem;}
+.ws-frame [data-section="announcements"] .cab-record h3 {border-left:3px solid var(--campus-warm);padding-left:.7rem;}
+.ws-frame .cab-transaction > div {min-width:0;overflow-wrap:anywhere;}
+.ws-frame .cab-form input:focus-visible,.ws-frame .cab-form textarea:focus-visible,.ws-frame .cab-form select:focus-visible {
+  border-color:var(--primary);outline:2px solid var(--primary);outline-offset:2px;
+}
