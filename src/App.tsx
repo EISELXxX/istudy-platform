@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-rou
 import { Home } from './Home'
 import { Brand, Footer, Page } from './layout'
 import { cabinetPath, canOpenCabinet, roleContent, roleFromPath, roles, type Role } from './roles'
+import { WorkshopIcon } from './cabinets/WorkshopIcon'
 import { Workspace } from './cabinets/Workspace'
 
 const roleKey = 'istudy-demo-role'
@@ -56,29 +57,26 @@ function InnerHeader({ children }: { children?: React.ReactNode }) {
 }
 
 function Login({ selectRole }: { selectRole: (role: Role) => void }) {
-  return (
-    <>
-      <InnerHeader />
-      <Page title="Вход">
-        <section className="container interior" aria-labelledby="login-title">
-          <p className="overline">Личный кабинет</p>
-          <h1 id="login-title">Выберите свою роль</h1>
-          <p className="intro">Выберите учебный профиль. Данные во всех трёх кабинетах общие для этого браузера. Вход в демо доступен без аккаунта.</p>
-          <ul className="role-list">
-            {roles.map((role) => (
-              <li key={role}>
-                <button className="role-choice" type="button" onClick={() => selectRole(role)}>
-                  <span className="role-icon" aria-hidden="true">{roleContent[role].label[0]}</span>
-                  <span><strong>{roleContent[role].label}</strong><span className="role-description">{roleContent[role].description}</span></span>
-                  <span className="role-action" aria-hidden="true">Войти</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </Page>
-    </>
-  )
+  return <>
+    <InnerHeader />
+    <Page title="Вход">
+      <section className="container campus-login" aria-labelledby="login-title">
+        <div className="login-intro">
+          <span className="campus-eyebrow">Демонстрационный вход</span>
+          <h1 id="login-title">Выберите <br/>свою роль<span>.</span></h1>
+          <p>Войдите в учебный профиль без регистрации. Данные трёх кабинетов связаны в этом браузере.</p>
+          <div className="login-trajectory" aria-hidden="true"><i/><b/></div>
+        </div>
+        <ul className="campus-role-list">
+          {roles.map(role => <li key={role}><button type="button" onClick={() => selectRole(role)}>
+            <span className={'campus-role-icon role-' + role}><WorkshopIcon name={role === 'student' ? 'lessons' : role === 'teacher' ? 'attendance' : 'groups'}/></span>
+            <span className="campus-role-info"><strong>{roleContent[role].label}</strong><small>{roleContent[role].description}</small></span>
+            <span aria-hidden="true" className="role-entry">↗</span>
+          </button></li>)}
+        </ul>
+      </section>
+    </Page>
+  </>
 }
 
 function CabinetRoute({ currentRole, leave }: { currentRole: Role | null; leave: () => void }) {
