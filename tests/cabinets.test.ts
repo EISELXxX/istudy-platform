@@ -145,3 +145,20 @@ test('late attendance persists and stays scoped to lesson, student and branch', 
   assert.equal(manager.attendance.find(mark => mark.lessonId === 'reading' && mark.studentId === 'ayan')?.status, 'late')
   await reopened.close()
 })
+
+test('cancellation requires a reason and publishes it only to the affected lesson', async () => {
+  const store = createCabinetStore('lesson-cancellation-test')
+  const command = { type: 'lesson', id: 'listening', groupId: 'evening', title: 'Listening · Числа и даты',
+    startsAt: '2030-08-10T12:00:00Z', body: '', status: 'cancelled' } as const
+  await assert.rejects(store.run('student', { ...command, cancellationReason: 'Причина' }), /недоступно/i)
+  await assert.rejects(store.run('manager', { ...command, cancellationReason: '  ' }), /причина отмены/i)
+  assert.equal((await store.read('student')).lessons.find(lesson => lesson.id === 'listening')?.status, 'scheduled')
+  await store.run('manager', { ...command, cancellationReason: '  Аудитория недоступна.  ' })
+  const lesson = (await store.read('student')).lessons.find(item => item.id === 'listening')
+  assert.equal(lesson?.status, 'cancelled')
+  assert.equal(lesson?.cancellationReason, 'Аудитория недоступна.')
+  assert.equal((await store.read('teacher')).lessons.find(item => item.id === 'listening')?.cancellationReason, lesson?.cancellationReason)
+  await store.run('manager', { ...command, status: 'scheduled' })
+  assert.equal((await store.read('student')).lessons.find(item => item.id === 'listening')?.cancellationReason, undefined)
+  await store.close()
+})

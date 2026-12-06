@@ -32,7 +32,7 @@ export interface User {
 
 export interface Group { id: string; title: string; branchId: string; courseId: string; level: Level; teacherId: string }
 export interface Enrollment { studentId: string; groupId: string; startedAt: string; endedAt?: string }
-export interface Lesson { id: string; groupId: string; title: string; body: string; startsAt: string; status: LessonStatus }
+export interface Lesson { id: string; groupId: string; title: string; body: string; startsAt: string; status: LessonStatus; cancellationReason?: string }
 export interface Material { id: string; groupId: string; authorId: string; title: string; body: string; category: Category; publishedAt: string; lessonId?: string; practice?: 'not-given' }
 export interface Homework { id: string; groupId: string; authorId: string; title: string; body: string; dueAt: string; lessonId?: string }
 export interface Submission { id: string; homeworkId: string; studentId: string; body: string; updatedAt: string; status: 'submitted' | Review; feedback?: string }
@@ -65,7 +65,7 @@ export type View = Data & { actor: User }
 type TitleBody = { title: string; body: string }
 
 export type Command =
-  | ({ type: 'lesson'; id?: string; groupId: string; startsAt: string; status: LessonStatus } & TitleBody)
+  | ({ type: 'lesson'; id?: string; groupId: string; startsAt: string; status: LessonStatus; cancellationReason?: string } & TitleBody)
   | ({ type: 'material'; id?: string; groupId: string; category: Category; lessonId?: string } & TitleBody)
   | ({ type: 'homework'; groupId: string; dueAt: string; lessonId?: string } & TitleBody)
   | ({ type: 'announcement'; groupId: string } & TitleBody)

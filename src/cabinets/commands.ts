@@ -98,10 +98,14 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
         if (previous.status !== 'draft' && command.status === 'draft') throw new Error('Опубликованный урок можно отменить.')
       }
       const title = materialTitle(command.title)
-      const values = { groupId: group.id, title, body: command.body.trim().slice(0, 6_000), startsAt: date(command.startsAt), status: command.status }
+      const cancellationReason = command.status === 'cancelled'
+        ? clean(command.cancellationReason ?? '', 'Причина отмены', 500)
+        : undefined
+      const values = { groupId: group.id, title, body: command.body.trim().slice(0, 6_000),
+        startsAt: date(command.startsAt), status: command.status, cancellationReason }
       if (previous) Object.assign(previous, values)
       else data.lessons.push({ ...values, id: crypto.randomUUID() })
-      log(`Занятие обновлено: ${title}`, group.id)
+      log(command.status === 'cancelled' ? `Занятие отменено: ${title}` : `Занятие обновлено: ${title}`, group.id)
       return
     }
     case 'attendance': {

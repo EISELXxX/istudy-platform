@@ -42,11 +42,15 @@ function LessonEditor({ data, run, lesson }: { data: View; run: Run; lesson?: Le
   return <ActionForm run={run} button={lesson ? 'Сохранить занятие' : 'Создать занятие'} clear={!lesson}
     command={form => ({ type: 'lesson', id: lesson?.id, groupId: lesson?.groupId ?? valueOf(form, 'group'),
       title: valueOf(form, 'title'), body: valueOf(form, 'body'), startsAt: inputDate(valueOf(form, 'starts')),
-      status: valueOf(form, 'status') as LessonStatus })}>
+      status: valueOf(form, 'status') as LessonStatus, cancellationReason: valueOf(form, 'cancellationReason') })}>
     {!lesson && <SelectField name="group" label="Группа" options={groupOptions(data)} />}
     <TextField name="title" label="Тема занятия" initial={lesson?.title} />
     <TextField name="starts" label="Дата и время (Казахстан)" type="datetime-local" initial={lesson ? localDate(lesson.startsAt) : undefined} />
     <SelectField name="status" label="Статус занятия" options={options} initial={lesson?.status ?? 'scheduled'} />
+    <div className="cab-cancellation-reason">
+      <TextField name="cancellationReason" label="Причина отмены" initial={lesson?.cancellationReason} required={false} />
+      <p className="cab-muted">До 500 символов. Причину увидят ученики группы.</p>
+    </div>
     <TextField name="body" label="Объяснение к уроку" initial={lesson?.body} multiline required={false} />
   </ActionForm>
 }
@@ -59,6 +63,7 @@ function LessonDetails({ lesson, data, run }: { lesson: Lesson; data: View; run:
     <summary><strong>{lesson.title}</strong> <span>{formatDate(lesson.startsAt)} · {lessonStatuses[lesson.status]}</span></summary>
     <div className="cab-detail">
       <p>{group?.title} · {group && userName(data, group.teacherId)}</p>
+      {lesson.status === 'cancelled' && lesson.cancellationReason && <p className="cab-text"><strong>Причина отмены</strong><br />{lesson.cancellationReason}</p>}
       {lesson.body && <p className="cab-text">{lesson.body}</p>}
       {linked.map(material => <MaterialItem key={material.id} data={data} material={material} run={run} />)}
       {homework.map(item => <p key={item.id}><strong>Задание · {item.title}</strong> · до {formatDate(item.dueAt)}<br />{item.body}</p>)}
