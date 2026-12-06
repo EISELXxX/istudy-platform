@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Command, View } from './model'
 
-export type Run = (command: Command) => Promise<void>
+export type Run = (command: Command) => Promise<View>
 export type Option = readonly [value: string, label: string]
 const dateFormat = new Intl.DateTimeFormat('ru-KZ', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Almaty' })
 const appClock = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Almaty' })
@@ -48,8 +48,8 @@ export function SelectField({ name, label, options, initial, optional, disabled 
   </div>
 }
 
-export function ActionForm({ children, button, run, command, clear = false }: {
-  children: ReactNode; button: string; run: Run; command: (data: FormData, requestId: string, submitter: HTMLButtonElement | null) => Command; clear?: boolean
+export function ActionForm({ children, button, run, command, clear = false, onSaved }: {
+  children: ReactNode; button: string; run: Run; command: (data: FormData, requestId: string, submitter: HTMLButtonElement | null) => Command; clear?: boolean; onSaved?: () => void
 }) {
   const id = useId()
   const locked = useRef(false)
@@ -70,6 +70,7 @@ export function ActionForm({ children, button, run, command, clear = false }: {
       await run(command(new FormData(form), requestId.current, submitter))
       requestId.current = ''
       if (clear) form.reset()
+      onSaved?.()
       setStatus({ message: 'Сохранено.' })
     } catch (error) {
       setStatus({ message: error instanceof Error ? error.message : 'Запись не сохранена. Попробуйте ещё раз.', error: true })

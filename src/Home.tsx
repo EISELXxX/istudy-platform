@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { Brand, Page } from './layout'
+import { LessonCover } from './LessonCover'
 import './home.css'
 
 const courses = [
@@ -47,7 +48,7 @@ export function Home() {
 
   return (
     <>
-      <header className="site-header">
+      <header className="site-header campus-public-header">
         <div className="container header-inner">
           <Brand />
           <nav className="public-nav" aria-label="Разделы главной страницы">
@@ -59,14 +60,18 @@ export function Home() {
         </div>
       </header>
       <Page title="Подготовка к IELTS">
-        <section className="container landing-hero" aria-labelledby="hero-title">
-          <h1 id="hero-title">iStudy IELTS центр<span className="accent" aria-hidden="true">.</span></h1>
-          <div className="landing-hero-copy">
-            <p>Освойте формат IELTS и поймите, какие навыки подтянуть, чтобы приблизиться к своему целевому баллу.</p>
-            <div className="landing-hero-actions">
-              <Link className="button button-primary" to="/?section=trial">Записаться на пробный урок</Link>
-              <Link className="text-link" to="/login">Личный кабинет</Link>
+        <section className="campus-hero" aria-labelledby="hero-title">
+          <div className="container campus-hero-grid">
+            <div className="campus-hero-copy">
+              <p className="campus-eyebrow">iStudy IELTS центр · Демо платформы</p>
+              <h1 id="hero-title">Хороший урок<br/>продолжается <br/><em>здесь.</em></h1>
+              <p className="campus-lead">Объяснения преподавателя, домашние задания и расписание вашей группы — в одном кабинете.</p>
+              <div className="campus-actions">
+                <Link className="button campus-primary" to="/login">Открыть кабинет <span aria-hidden="true">↗</span></Link>
+                <Link className="campus-alt" to="/?section=trial">Записаться на пробный урок</Link>
+              </div>
             </div>
+            <LessonCover />
           </div>
         </section>
         <section className="course-section" id="course" tabIndex={-1} aria-labelledby="course-title">
