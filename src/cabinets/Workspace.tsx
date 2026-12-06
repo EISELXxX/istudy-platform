@@ -6,8 +6,11 @@ import { StaffHome } from './StaffHome'
 import { Today } from './Today'
 import { cabinetPath, roleContent, type Role } from '../roles'
 import { Announcements, AttendancePage, HomeworkPage, Library, Schedule } from './learning'
-import type { Command, View } from './model'
-import { Analytics, CoinsPage, GroupsPage, StudentsPage, TeachersPage } from './organisation'
+import { ManagerAdmissions } from './ManagerAdmissions'
+import { ManagerAnalytics, StudentFeedback } from './ManagerReports'
+import { BillingDesk, StudentBilling } from './BillingDesk'
+import { studentStatuses, type Command, type View } from './model'
+import { CoinsPage, GroupsPage, StudentsPage, TeachersPage } from './organisation'
 import { cabinetStore } from './store'
 import { ActionForm, Empty, Panel, SelectField, userName, valueOf, type Run } from './ui'
 import './workspace.css'
@@ -108,11 +111,15 @@ function CabinetContent({ section, data, run, reset, resetting }: { section: str
     case 'announcements': return <Announcements data={data} run={run} />
     case 'groups': return <GroupsPage data={data} run={run} />
     case 'students': return <StudentsPage data={data} run={run} />
+    case 'leads': return <ManagerAdmissions data={data} run={run} />
+    case 'billing': return <BillingDesk data={data} run={run} />
     case 'teachers': return <TeachersPage data={data} />
-    case 'analytics': return <Analytics data={data} />
+    case 'analytics': return <ManagerAnalytics data={data} run={run} />
     case 'progress': return <CampusProgress data={data} />
     case 'profile': return <>
       <StudentProfile data={data} />
+      <StudentBilling data={data} />
+      <StudentFeedback data={data} run={run} />
       <Panel title="Настройки обзора">
         <ActionForm run={run} button="Сохранить настройку" command={form => ({
           type: 'preferences', overviewMaterials: Number(valueOf(form, 'materials')) as 3 | 7,
@@ -134,7 +141,7 @@ function CabinetContent({ section, data, run, reset, resetting }: { section: str
 function StudentProfile({ data }: { data: View }) {
   const group = data.groups[0]
   return <Panel title="Мой учебный профиль">
-    <p>{data.actor.name} · {data.actor.status === 'active' ? 'Учится' : 'На паузе'}</p>
+    <p>{data.actor.name} · {studentStatuses[data.actor.status ?? 'active']}</p>
     {group ? <><p>{data.courses.find(course => course.id === group.courseId)?.title} · {group.level}</p>
       <p>{group.title} · {userName(data, group.teacherId)}</p></> : <Empty>Активная учебная группа пока не назначена.</Empty>}
   </Panel>

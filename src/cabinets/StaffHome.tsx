@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { cabinetPath } from '../roles'
 import { answerPath } from './HomeworkReview'
+import { localDay, moneyLabel, periodBalance } from './billing'
 import type { View } from './model'
 import { formatDate, groupName, upcoming, userName } from './ui'
 import { WorkshopIcon } from './WorkshopIcon'
@@ -17,6 +18,11 @@ export function StaffHome({ data }: { data: View }) {
   const ledger = [...data.coins].sort((a,b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 3)
   const activity = [...data.activity].sort((a,b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5)
   const review = pending[0]
+  const leadCount = (data.leads ?? []).filter(item => item.stage !== 'enrolled' && item.stage !== 'closed').length
+  const today = localDay()
+  const overdue = (data.billingPeriods ?? []).map(period => periodBalance(period, data.payments ?? [], today))
+    .filter(item => item.status === 'overdue').reduce((sum, item) => sum + item.balance, 0)
+  const unread = (data.feedback ?? []).filter(item => !item.reviewedAt).length
   const nextUrl = next ? base + '/schedule?lesson=' + encodeURIComponent(next.id) : base + '/schedule'
 
   return <div className="staff-home">
@@ -43,6 +49,11 @@ export function StaffHome({ data }: { data: View }) {
         <Link to={base + (teacher ? '/library/new' : '/students')}><WorkshopIcon name={teacher ? 'library' : 'groups'}/>{teacher ? 'Опубликовать материал' : 'Найти ученика'}<span aria-hidden="true">→</span></Link>
         <Link to={base + (teacher ? '/attendance' : '/coins')}><WorkshopIcon name={teacher ? 'attendance' : 'coins'}/>{teacher ? 'Отметить посещаемость' : 'Открыть журнал iCoins'}<span aria-hidden="true">→</span></Link>
         <Link to={base + (teacher ? '/homework?new=1' : '/analytics')}><WorkshopIcon name={teacher ? 'homework' : 'progress'}/>{teacher ? 'Назначить задание' : 'Аналитика филиала'}<span aria-hidden="true">→</span></Link>
+        {!teacher && <>
+          <Link to={base + '/leads'}><WorkshopIcon name="homework"/>Заявки в работе<span>{leadCount}</span></Link>
+          <Link to={base + '/billing'}><WorkshopIcon name="coins"/>Просрочено<span>{moneyLabel(overdue)}</span></Link>
+          <Link to={base + '/analytics?tab=feedback'}><WorkshopIcon name="announcements"/>Новые отзывы<span>{unread}</span></Link>
+        </> }
       </section>
     </div>
     <div className="staff-worklist">

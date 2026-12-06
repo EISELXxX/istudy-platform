@@ -55,7 +55,7 @@ export interface Homework {
   lessonId?: string; studentId?: string; mode?: HomeworkMode; quiz?: QuizQuestion[]
 }
 export interface SubmissionAttempt {
-  body: string; updatedAt: string; submittedAt?: string; reviewedAt?: string
+  body: string; updatedAt: string; submittedAt?: string; reviewedAt?: string; reviewedBy?: string
   status: 'submitted' | Review; feedback?: string; score?: number; quizResult?: boolean[]; quizResponses?: string[]
 }
 export interface Submission extends SubmissionAttempt {
@@ -71,6 +71,30 @@ export interface Attempt { studentId: string; materialId: string; correct: boole
 export interface TeacherNote { teacherId: string; studentId: string; body: string; updatedAt: string }
 export type TopicStatus = 'planned' | 'covered'
 export interface GroupTopic { id: string; groupId: string; title: string; status: TopicStatus }
+export const leadStages = {
+  new: 'Новая', contacted: 'Связались', trial: 'Пробный урок', ready: 'Готов к зачислению', enrolled: 'Зачислен', closed: 'Закрыта',
+} as const
+export type LeadStage = keyof typeof leadStages
+export const placementLevels = ['A1', ...levels, 'C2'] as const
+export type PlacementLevel = typeof placementLevels[number]
+export interface Lead {
+  id: string; branchId: string; name: string; stage: LeadStage; note: string; createdAt: string; updatedAt: string
+  courseId?: string; trialAt?: string; placementLevel?: PlacementLevel; placementScore?: number
+  studentId?: string; enrolledAt?: string
+}
+export interface BillingPeriod {
+  id: string; studentId: string; startsOn: string; endsOn: string; dueOn: string; amount: number; paused: boolean; createdAt: string
+}
+export interface Payment {
+  id: string; periodId: string; amount: number; receivedOn: string
+}
+
+export const feedbackCategories = { lesson: 'Занятия', schedule: 'Расписание', service: 'Организация', other: 'Другое' } as const
+export type FeedbackCategory = keyof typeof feedbackCategories
+export interface Feedback {
+  id: string; branchId: string; studentId: string; groupId?: string; category: FeedbackCategory
+  rating: number; body: string; createdAt: string; reviewedAt?: string
+}
 export interface Activity { id: string; branchId: string; actorId: string; groupId?: string; text: string; createdAt: string }
 
 export interface Data {
@@ -92,6 +116,10 @@ export interface Data {
   activity: Activity[]
   teacherNotes?: TeacherNote[]
   groupTopics?: GroupTopic[]
+  leads?: Lead[]
+  billingPeriods?: BillingPeriod[]
+  payments?: Payment[]
+  feedback?: Feedback[]
 }
 
 export type View = Data & { actor: User; lessonGroups?: Group[] }
@@ -116,4 +144,11 @@ export type Command =
   | { type: 'attempt'; materialId: string; answer: 'false' | 'not-given' }
   | { type: 'teacher-note'; studentId: string; body: string }
   | { type: 'group-topic'; id?: string; groupId: string; title: string; status: TopicStatus }
+  | { type: 'lead'; id?: string; name: string; stage: Exclude<LeadStage, 'enrolled'>; note: string; courseId?: string
+      trialAt?: string; placementLevel?: PlacementLevel; placementScore?: number }
+  | { type: 'lead-enroll'; leadId: string; groupId: string }
+  | { type: 'billing-period'; id?: string; studentId: string; startsOn: string; endsOn: string; dueOn: string; amount: number; paused: boolean }
+  | { type: 'billing-payment'; id: string; periodId: string; receivedOn: string; amount: number }
+  | { type: 'feedback'; id: string; rating: number; category: FeedbackCategory; body: string }
+  | { type: 'feedback-reviewed'; id: string }
   | { type: 'preferences'; overviewMaterials: 3 | 7 }

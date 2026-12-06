@@ -2,6 +2,8 @@ import { useEffect, useId, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { answerPath, AttemptHistory, OfflineResults, ReviewAnswer, ReviewFeedback, ReviewQueue, Status } from './HomeworkReview'
 import { groupStudents } from './access'
+import { repeatedAbsences } from './branch-reports'
+import { dayLabel, localDay, moneyLabel, periodBalance, shiftDay } from './billing'
 import { effectiveTeacher, lessonDuration } from './schedule-policy'
 import { RoomDirectory, ScheduleFilters } from './ManagerSchedule'
 import { QuizBuilder, QuizSubmission, newQuizQuestion, type QuizDraft, draftQuestions, quizFromDraft } from './QuizHomework'
@@ -214,7 +216,17 @@ export function AttendancePage({ data, run }: { data: View; run: Run }) {
       && (manager ? !group || item.groupId === group : data.groups.some(candidate => candidate.id === item.groupId)))
     .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
 
-  return <Panel title="Журнал занятий">
+  const today = localDay()
+  const watch = manager ? repeatedAbsences(data, shiftDay(today, -29), today, group) : []
+  return <>
+    {manager && <Panel title="Повторные пропуски">
+      <p className="cab-muted">Два и больше отмеченных пропусков за последние 30 дней.</p>
+      {watch.length ? <ul className="org-lines">{watch.map(item => <li key={item.studentId}>
+        <div><Link className="org-link" to={'/cabinet/manager/students?student=' + encodeURIComponent(item.studentId)}>{userName(data, item.studentId)}</Link>
+          <small>Последний · {formatDate(item.latest)}</small></div><strong>Пропусков · {item.count}</strong>
+      </li>)}</ul> : <Empty>Повторных пропусков по этим условиям нет.</Empty>}
+    </Panel>}
+    <Panel title="Журнал занятий">
     {manager && <div className="cab-filter">
       <div className="cab-field"><label htmlFor={groupFilterId}>Группа</label>
         <select id={groupFilterId} value={group} onChange={event => setParams(event.target.value ? { group: event.target.value } : {}, { replace: true })}>
@@ -240,7 +252,8 @@ export function AttendancePage({ data, run }: { data: View; run: Run }) {
         </div>
       </details>
     }) : <Empty>Опубликованных занятий пока нет.</Empty>}
-  </Panel>
+    </Panel>
+  </>
 }
 
 function AttendanceSummary({ data, lesson }: { data: View; lesson: Lesson }) {
@@ -260,6 +273,7 @@ export function Announcements({ data, run }: { data: View; run: Run }) {
   const audiences = groupOptions(data)
   if (manager) audiences.unshift(['branch', 'Весь филиал'])
   return <>
+    {data.actor.role === 'student' && <StudentReminders data={data} />}
     {canPublish && <details className="staff-creation"><summary>Новое объявление</summary>
       <ActionForm run={run} clear button="Опубликовать объявление" command={form => {
         const groupId = valueOf(form, 'group')
@@ -280,4 +294,24 @@ export function Announcements({ data, run }: { data: View; run: Run }) {
       </article>) : <Empty>Объявлений пока нет.</Empty>}
     </Panel>
   </>
+}
+
+
+function StudentReminders({ data }: { data: View }) {
+  const today = localDay()
+  const through = shiftDay(today, 7)
+  const next = upcoming(data).filter(lesson => localDay(lesson.startsAt) <= through)
+  const payments = (data.billingPeriods ?? []).filter(period => period.dueOn <= through)
+    .map(period => ({ period, ...periodBalance(period, data.payments ?? [], today) })).filter(item => item.balance > 0)
+  if (!next.length && !payments.length) return null
+  return <Panel title="Напоминания">
+    <ul className="org-lines">
+      {next.map(lesson => <li key={lesson.id}><div>
+        <Link className="org-link" to={'/cabinet/student/schedule?lesson=' + encodeURIComponent(lesson.id)}>{lesson.title}</Link>
+        <small>Предстоящее занятие · {formatDate(lesson.startsAt)}</small></div></li>)}
+      {payments.map(({ period, status, balance }) => <li key={period.id}><div>
+        <Link className="org-link" to="/cabinet/student/profile">{status === 'overdue' ? 'Оплата просрочена' : 'Скоро срок оплаты'}</Link>
+        <small>До {dayLabel(period.dueOn)}</small></div><strong>{moneyLabel(balance)}</strong></li>)}
+    </ul>
+  </Panel>
 }

@@ -159,6 +159,7 @@ export function StudentsPage({ data, run }: { data: View; run: Run }) {
           {enrolled && <div><dt>Преподаватель</dt><dd>{userName(data, enrolled.teacherId)}</dd></div>}
           <div><dt>Баланс</dt><dd>{walletBalance(data, student.id)} iCoins</dd></div>
         </dl>
+        <Link className="text-link" to={'/cabinet/manager/billing?student=' + encodeURIComponent(student.id)}>Периоды обучения и оплата</Link>
       </Panel>
       <Fold title="Изменить профиль" icon="profile"><StudentEditor key={student.id} data={data} run={run} student={student} /></Fold>
       <Panel title="История зачислений">
@@ -349,29 +350,4 @@ function RewardEditor({ reward, run }: { reward?: Reward; run: Run }) {
     <TextField label="Название награды" name="title" initial={reward?.title} />
     <TextField label="Цена в iCoins" type="number" name="price" initial={reward?.price} />
   </ActionForm>
-}
-
-export function Analytics({ data }: { data: View }) {
-  const attended = data.attendance.filter(item => item.status !== 'absent').length
-  const credits = data.coins.filter(item => item.delta > 0).reduce((total, item) => total + item.delta, 0)
-  const debits = data.coins.filter(item => item.delta < 0).reduce((total, item) => total - item.delta, 0)
-  return <>
-    <Panel title="Показатели филиала">
-      <dl className="cab-stat-grid org-metrics">
-        <div><dt>Активные ученики</dt><dd>{studentsIn(data).filter(item => item.status === 'active').length}</dd></div>
-        <div><dt>Посещаемость</dt><dd>{data.attendance.length ? `${Math.round(attended / data.attendance.length * 100)} %` : 'Нет отметок'}</dd></div>
-        <div><dt>Начислено iCoins</dt><dd>{credits}</dd></div>
-        <div><dt>Списано iCoins</dt><dd>{debits}</dd></div>
-      </dl>
-    </Panel>
-    <Panel title="Активность групп">
-      {data.groups.length ? <table className="org-table org-analytics"><caption className="sr-only">Ученики, завершённые занятия и материалы по группам</caption>
-        <thead><tr><th scope="col">Группа</th><th scope="col">Учеников</th><th scope="col">Завершено занятий</th><th scope="col">Материалов</th></tr></thead>
-        <tbody>{data.groups.map(group => <tr key={group.id}><th scope="row">{group.title}</th>
-          <td><span className="org-mobile-label">Учеников · </span>{data.enrollments.filter(item => item.groupId === group.id && !item.endedAt).length}</td>
-          <td><span className="org-mobile-label">Занятий завершено · </span>{data.lessons.filter(item => item.groupId === group.id && item.status === 'completed').length}</td>
-          <td><span className="org-mobile-label">Материалов · </span>{data.materials.filter(item => item.groupId === group.id).length}</td></tr>)}</tbody>
-      </table> : <Empty>Групп пока нет.</Empty>}
-    </Panel>
-  </>
 }

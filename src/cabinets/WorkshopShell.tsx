@@ -8,14 +8,14 @@ import { WorkshopIcon } from './WorkshopIcon'
 const menus = {
   student: [['', 'Сегодня'], ['homework', 'Задания'], ['library', 'Материалы'], ['schedule', 'Расписание'], ['lessons', 'Мои уроки'], ['progress', 'Мой прогресс'], ['coins', 'iCoins'], ['announcements', 'Объявления'], ['profile', 'Профиль']],
   teacher: [['', 'Обзор'], ['groups', 'Мои группы'], ['schedule', 'Управление уроками'], ['library', 'Учебные материалы'], ['homework', 'Домашние задания'], ['attendance', 'Посещаемость'], ['coins', 'iCoins'], ['announcements', 'Объявления']],
-  manager: [['', 'Обзор'], ['students', 'Ученики'], ['teachers', 'Преподаватели'], ['groups', 'Группы'], ['schedule', 'Расписание'], ['coins', 'iCoins'], ['branches', 'Филиалы'], ['attendance', 'Посещаемость'], ['announcements', 'Объявления'], ['analytics', 'Аналитика']],
+  manager: [['', 'Обзор'], ['students', 'Ученики'], ['teachers', 'Преподаватели'], ['groups', 'Группы'], ['schedule', 'Расписание'], ['leads', 'Заявки'], ['billing', 'Оплата'], ['coins', 'iCoins'], ['branches', 'Филиалы'], ['attendance', 'Посещаемость'], ['announcements', 'Объявления'], ['analytics', 'Аналитика']],
 } as const
 
 export function sectionLabel(role: Role, section: string) {
   return menus[role].find(([path]) => path === section)?.[1]
 }
 
-const iconNames: Record<string,string> = { '': 'today', students: 'groups', teachers: 'profile', analytics: 'progress' }
+const iconNames: Record<string,string> = { '': 'today', students: 'groups', teachers: 'profile', analytics: 'progress', leads: 'homework', billing: 'coins' }
 
 export function WorkshopShell({ role, section, data, title, leave, children }: {
   role: Role; section: string; data?: View; title: string; leave: () => void; children: ReactNode

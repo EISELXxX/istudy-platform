@@ -61,8 +61,15 @@ export function projectView(data: Data, role: Role): View {
     return data.users.some(user => user.id === id && user.role === 'student' && user.branchId === actor.branchId)
   }
 
+  const billingPeriods = (data.billingPeriods ?? []).filter(period => actor.role !== 'teacher' && canSeeStudent(period.studentId))
+  const billingIds = new Set(billingPeriods.map(period => period.id))
   return {
     actor, groups, enrollments, lessonGroups, materials,
+    leads: actor.role === 'manager' ? (data.leads ?? []).filter(lead => lead.branchId === actor.branchId) : [],
+    billingPeriods,
+    payments: (data.payments ?? []).filter(payment => billingIds.has(payment.periodId)),
+    feedback: (data.feedback ?? []).filter(item => item.branchId === actor.branchId
+      && (actor.role === 'manager' || (actor.role === 'student' && item.studentId === actor.id))),
     lessons: lessons.map(lesson => {
       if (actor.role === 'teacher' && groupIds.has(lesson.groupId)) return lesson
       const { teacherPlan, ...visible } = lesson

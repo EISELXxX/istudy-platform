@@ -26,7 +26,7 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 export function TextField({ name, label, initial, multiline = false, required = true, type = 'text' }: {
-  name: string; label: string; initial?: string | number; multiline?: boolean; required?: boolean; type?: 'text' | 'datetime-local' | 'number'
+  name: string; label: string; initial?: string | number; multiline?: boolean; required?: boolean; type?: 'text' | 'date' | 'datetime-local' | 'number'
 }) {
   const id = useId()
   return <div className="cab-field">

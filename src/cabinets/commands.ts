@@ -1,9 +1,10 @@
 import type { Role } from '../roles.ts'
+import { checkedAmount, dateOnly, localDay, periodPaid } from './billing.ts'
 import { assertScheduleSlot, lessonDuration, scheduleChange } from './schedule-policy.ts'
 import { gradeQuiz, validateQuiz } from './quiz.ts'
 import { materialAssets } from './material-assets.ts'
 import { actorFor, canSeeGroup, groupStudents, isHomeworkRecipient, projectView, walletBalance } from './access.ts'
-import { categories, isAttendanceMark, levels, studentStatuses, type Command, type Data, type Review, type Submission, type SubmissionAttempt } from './model.ts'
+import { categories, feedbackCategories, isAttendanceMark, leadStages, levels, placementLevels, studentStatuses, type Command, type Data, type Review, type StudentStatus, type Submission, type SubmissionAttempt } from './model.ts'
 
 function needed<T>(value: T | undefined, error: string): T {
   if (value === undefined) throw new Error(error)
@@ -34,10 +35,10 @@ function saveAttempt(data: Data, homeworkId: string, studentId: string, previous
     data.submissions.unshift({ ...attempt, id: crypto.randomUUID(), homeworkId, studentId, revision: 1 })
     return
   }
-  const { body, status, feedback, score, updatedAt, submittedAt, reviewedAt } = previous
-  const older = { body, status, feedback, score, updatedAt, submittedAt, reviewedAt }
+  const { body, status, feedback, score, updatedAt, submittedAt, reviewedAt, reviewedBy } = previous
+  const older = { body, status, feedback, score, updatedAt, submittedAt, reviewedAt, reviewedBy }
   Object.assign(previous, {
-    feedback: undefined, score: undefined, reviewedAt: undefined, ...attempt,
+    feedback: undefined, score: undefined, reviewedAt: undefined, reviewedBy: undefined, ...attempt,
     revision: (previous.revision ?? 1) + 1,
     previousAttempts: [...(previous.previousAttempts ?? []), older],
   })
@@ -53,6 +54,16 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
     projectView(data, role).users.find(user => user.id === id && user.role === 'student'),
     'Ученик недоступен.',
   )
+  const createStudent = (name: string, status: StudentStatus) => {
+    const id = crypto.randomUUID()
+    data.users.push({ id, role: 'student', name, status, branchId: actor.branchId })
+    return id
+  }
+  const enroll = (studentId: string, groupId: string | undefined) => {
+    const existing = data.enrollments.find(item => item.studentId === studentId && !item.endedAt)
+    if (existing && existing.groupId !== groupId) existing.endedAt = now
+    if (groupId && existing?.groupId !== groupId) data.enrollments.push({ studentId, groupId, startedAt: now })
+  }
   const log = (text: string, groupId?: string) => data.activity.unshift({
     id: crypto.randomUUID(), branchId: actor.branchId, actorId: actor.id, groupId, text, createdAt: now,
   })
@@ -141,7 +152,7 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
         throw new Error('Ответ обновился. Откройте текущую версию.')
       }
       if (answer.status !== 'submitted') throw new Error('У этого ответа уже есть результат проверки.')
-      Object.assign(answer, reviewValues(command.result, command.feedback, command.score, now))
+      Object.assign(answer, reviewValues(command.result, command.feedback, command.score, now), { reviewedBy: actor.id })
       return
     }
     case 'offline-result': {
@@ -157,7 +168,7 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
       }
       if (previous?.status === 'accepted') throw new Error('Работа уже принята.')
       saveAttempt(data, task.id, command.studentId, previous, {
-        body: '', submittedAt: now, ...reviewValues(command.result, command.feedback, command.score, now),
+        body: '', submittedAt: now, reviewedBy: actor.id, ...reviewValues(command.result, command.feedback, command.score, now),
       })
       return
     }
@@ -305,12 +316,9 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
       if (command.status === 'archived' && !existing) throw new Error('В архив можно перенести только существующий профиль.')
       const group = command.groupId && command.status !== 'archived' ? groupFor(command.groupId) : undefined
       const name = clean(command.name, 'Имя', 100)
-      const id = existing?.id ?? crypto.randomUUID()
+      const id = existing?.id ?? createStudent(name, command.status)
       if (existing) Object.assign(existing, { name, status: command.status })
-      else data.users.push({ id, role: 'student', name, status: command.status, branchId: actor.branchId })
-      const enrollment = data.enrollments.find(item => item.studentId === id && !item.endedAt)
-      if (enrollment && enrollment.groupId !== group?.id) enrollment.endedAt = now
-      if (group && enrollment?.groupId !== group.id) data.enrollments.push({ studentId: id, groupId: group.id, startedAt: now })
+      enroll(id, group?.id)
       log(`Обновлён профиль: ${name}`, group?.id)
       return
     }
@@ -341,6 +349,107 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
       const values = { correct: command.answer === 'not-given', updatedAt: now }
       if (previous) Object.assign(previous, values)
       else data.attempts.push({ ...values, studentId: actor.id, materialId: material.id })
+      return
+    }
+    case 'lead': {
+      requireRole('manager')
+      const leads = data.leads ??= []
+      const previous = command.id ? needed(leads.find(item => item.id === command.id && item.branchId === actor.branchId), 'Заявка недоступна.') : undefined
+      if (previous?.stage === 'enrolled') throw new Error('Заявка уже зачислена.')
+      const stage = command.stage as string
+      if (!Object.hasOwn(leadStages, stage) || stage === 'enrolled') throw new Error('Выберите этап заявки.')
+      if (command.stage === 'trial' && !command.trialAt) throw new Error('Укажите дату и время пробного урока.')
+      if (command.courseId) needed(data.courses.find(item => item.id === command.courseId), 'Курс недоступен.')
+      if (command.placementLevel && !placementLevels.includes(command.placementLevel)) throw new Error('Выберите уровень вступительного теста.')
+      if (command.placementScore !== undefined && (!command.placementLevel || !Number.isInteger(command.placementScore)
+        || command.placementScore < 0 || command.placementScore > 100)) {
+        throw new Error('Укажите уровень и целый балл вступительного теста от 0 до 100.')
+      }
+      const note = command.note.trim()
+      if (note.length > 6000) throw new Error('Комментарий занимает до 6000 символов.')
+      const changes = { name: clean(command.name, 'Имя', 100), note, stage: command.stage, updatedAt: now,
+        courseId: command.courseId, trialAt: command.trialAt ? date(command.trialAt) : undefined,
+        placementLevel: command.placementLevel, placementScore: command.placementScore }
+      if (previous) Object.assign(previous, changes)
+      else leads.unshift({ ...changes, id: crypto.randomUUID(), branchId: actor.branchId, createdAt: now })
+      return
+    }
+    case 'lead-enroll': {
+      requireRole('manager')
+      const lead = needed(data.leads?.find(item => item.id === command.leadId && item.branchId === actor.branchId), 'Заявка недоступна.')
+      if (lead.stage === 'enrolled') throw new Error('Кандидат уже зачислен.')
+      if (lead.stage !== 'ready') throw new Error('Сначала переведите заявку в этап «Готов к зачислению».')
+      const group = groupFor(command.groupId)
+      if (lead.courseId && lead.courseId !== group.courseId) throw new Error('Выберите группу по курсу заявки.')
+      const studentId = createStudent(lead.name, 'active')
+      enroll(studentId, group.id)
+      Object.assign(lead, { studentId, stage: 'enrolled', enrolledAt: now, updatedAt: now })
+      log('Зачислен новый ученик: ' + lead.name, group.id)
+      return
+    }
+    case 'billing-period': {
+      requireRole('manager')
+      const student = studentFor(command.studentId)
+      const periods = data.billingPeriods ??= []
+      const previous = command.id ? needed(periods.find(item => item.id === command.id && item.studentId === student.id), 'Период недоступен.') : undefined
+      if (!previous && student.status === 'archived') throw new Error('Восстановите ученика перед созданием нового периода.')
+      const startsOn = dateOnly(command.startsOn)
+      const endsOn = dateOnly(command.endsOn)
+      const dueOn = dateOnly(command.dueOn)
+      if (startsOn > endsOn || dueOn > endsOn) throw new Error('Проверьте даты периода и срок оплаты.')
+      if (periods.some(period => period.id !== previous?.id && period.studentId === student.id
+        && period.startsOn <= endsOn && period.endsOn >= startsOn)) throw new Error('Период пересекается с существующим.')
+      const amount = checkedAmount(command.amount)
+      if (previous && amount < periodPaid(data.payments ?? [], previous.id)) {
+        throw new Error('Стоимость не может быть меньше суммы, которая уже внесена.')
+      }
+      if (typeof command.paused !== 'boolean') throw new Error('Выберите состояние периода.')
+      const values = { startsOn, endsOn, dueOn, amount, paused: command.paused }
+      if (previous) Object.assign(previous, values)
+      else periods.unshift({ ...values, id: crypto.randomUUID(), studentId: student.id, createdAt: now })
+      return
+    }
+    case 'billing-payment': {
+      requireRole('manager')
+      const period = needed(data.billingPeriods?.find(item => item.id === command.periodId), 'Период недоступен.')
+      studentFor(period.studentId)
+      const receivedOn = dateOnly(command.receivedOn)
+      if (receivedOn > localDay(now)) throw new Error('Дата оплаты не может быть в будущем.')
+      const id = clean(command.id, 'Номер операции', 80)
+      const amount = checkedAmount(command.amount)
+      const payments = data.payments ??= []
+      const prior = payments.find(item => item.id === id)
+      if (prior) {
+        if (prior.periodId === period.id && prior.receivedOn === receivedOn && prior.amount === amount) return
+        throw new Error('Такой номер операции уже использован.')
+      }
+      if (amount > period.amount - periodPaid(payments, period.id)) throw new Error('Сумма превышает остаток к оплате.')
+      payments.unshift({ id, periodId: period.id, amount, receivedOn })
+      return
+    }
+    case 'feedback': {
+      requireRole('student')
+      if (!Object.hasOwn(feedbackCategories, command.category)) throw new Error('Выберите тему отзыва.')
+      if (!Number.isInteger(command.rating) || command.rating < 1 || command.rating > 5) {
+        throw new Error('Укажите оценку от 1 до 5.')
+      }
+      const id = clean(command.id, 'Номер отзыва', 80)
+      const body = clean(command.body, 'Отзыв', 2000)
+      const feedback = data.feedback ??= []
+      const prior = feedback.find(item => item.id === id)
+      if (prior) {
+        if (prior.studentId === actor.id && prior.rating === command.rating && prior.category === command.category && prior.body === body) return
+        throw new Error('Такой номер отзыва уже использован.')
+      }
+      const group = projectView(data, role).groups[0]
+      feedback.unshift({ id, branchId: actor.branchId, studentId: actor.id, groupId: group?.id,
+        category: command.category, rating: command.rating, body, createdAt: now })
+      return
+    }
+    case 'feedback-reviewed': {
+      requireRole('manager')
+      const item = needed(data.feedback?.find(item => item.id === command.id && item.branchId === actor.branchId), 'Отзыв недоступен.')
+      item.reviewedAt ??= now
       return
     }
     case 'preferences': {

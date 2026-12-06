@@ -38,3 +38,58 @@ test('manager rooms and substitute assignments enforce overlap, scope, and notic
   assert.equal(canSeeLesson(demo, otherTeacher, record), false)
   await store.close()
 })
+
+
+test('the admissions pipeline records a trial and placement and enrolls once in the same branch', async () => {
+  const store = createCabinetStore('manager-admissions')
+  const lead = { type: 'lead', name: 'Демо кандидат', stage: 'new', note: 'Вечерние занятия' } as const
+  await assert.rejects(store.run('teacher', lead), /недоступно/i)
+  await assert.rejects(store.run('manager', { ...lead, stage: 'trial' }), /пробного/i)
+  await store.run('manager', lead)
+  const item = (await store.read('manager')).leads!.find(candidate => candidate.name === lead.name)!
+  assert.deepEqual((await store.read('teacher')).leads, [])
+  assert.deepEqual((await store.read('student')).leads, [])
+  const conversion = { type: 'lead-enroll', leadId: item.id, groupId: 'evening' } as const
+  await assert.rejects(store.run('manager', conversion), /готов/i)
+  await store.run('manager', { ...lead, id: item.id, stage: 'trial', trialAt: '2030-08-21T10:00:00Z' })
+  await store.run('manager', { ...lead, id: item.id, stage: 'ready', placementLevel: 'B1', placementScore: 67,
+    trialAt: '2030-08-21T10:00:00Z' })
+  await assert.rejects(store.run('manager', { ...conversion, groupId: 'other-group' }), /группа недоступна/i)
+  await store.run('manager', conversion)
+  await assert.rejects(store.run('manager', conversion), /уже зачислен/i)
+  const view = await store.read('manager')
+  const enrolled = view.leads!.find(candidate => candidate.id === item.id)!
+  assert.equal(enrolled.stage, 'enrolled')
+  assert.equal(enrolled.placementScore, 67)
+  assert.equal(view.users.filter(student => student.name === lead.name).length, 1)
+  assert.ok(view.enrollments.some(entry => entry.studentId === enrolled.studentId && entry.groupId === 'evening'))
+  await store.close()
+})
+
+test('billing marks partial and full payments, rejects duplicates and overlapping periods, and preserves pauses', async () => {
+  const store = createCabinetStore('manager-billing')
+  const period = { type: 'billing-period', studentId: 'ayan', startsOn: '2026-01-01', endsOn: '2026-01-31',
+    dueOn: '2026-01-10', amount: 30000, paused: false } as const
+  await assert.rejects(store.run('teacher', period), /недоступно/i)
+  await assert.rejects(store.run('manager', { ...period, studentId: 'other-student' }), /ученик недоступен/i)
+  await assert.rejects(store.run('manager', { ...period, dueOn: '2026-02-30' }), /дату/i)
+  await store.run('manager', period)
+  const saved = (await store.read('manager')).billingPeriods![0]
+  await assert.rejects(store.run('manager', { ...period, startsOn: '2026-01-31', endsOn: '2026-02-28' }), /пересекается/i)
+  const payment = { type: 'billing-payment', id: 'part-payment', periodId: saved.id, receivedOn: '2026-01-08', amount: 12000 } as const
+  await store.run('manager', payment)
+  await store.run('manager', payment)
+  await assert.rejects(store.run('manager', { ...payment, amount: 13000 }), /номер операции/i)
+  await assert.rejects(store.run('manager', { ...payment, id: 'too-much', amount: 19000 }), /остаток/i)
+  await assert.rejects(store.run('manager', { ...period, id: saved.id, amount: 11000 }), /уже внесен/i)
+  await store.run('manager', { ...period, id: saved.id, paused: true })
+  const paused = (await store.read('student')).billingPeriods!.find(item => item.id === saved.id)!
+  assert.equal(paused.paused, true)
+  assert.equal((await store.read('student')).payments!.length, 1)
+  await store.run('manager', { ...payment, id: 'final-payment', amount: 18000 })
+  await store.run('manager', { ...period, startsOn: '2026-02-01', endsOn: '2026-02-28', dueOn: '2026-02-10' })
+  assert.equal((await store.read('student')).billingPeriods!.length, 2)
+  assert.equal((await store.read('student')).payments!.reduce((total, item) => total + item.amount, 0), 30000)
+  assert.deepEqual((await store.read('teacher')).billingPeriods, [])
+  await store.close()
+})
