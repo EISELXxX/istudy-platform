@@ -4,7 +4,7 @@ import { assertScheduleSlot, lessonDuration, scheduleChange } from './schedule-p
 import { gradeQuiz, validateQuiz } from './quiz.ts'
 import { materialAssets } from './material-assets.ts'
 import { actorFor, canSeeGroup, groupStudents, isHomeworkRecipient, projectView, walletBalance } from './access.ts'
-import { categories, feedbackCategories, isAttendanceMark, leadStages, levels, placementLevels, studentStatuses, type Command, type Data, type Review, type StudentStatus, type Submission, type SubmissionAttempt } from './model.ts'
+import { archiveReasons, categories, feedbackCategories, isAttendanceMark, leadStages, levels, placementLevels, studentStatuses, type ArchiveReason, type Command, type CourseCompletion, type Data, type Review, type StudentStatus, type Submission, type SubmissionAttempt } from './model.ts'
 
 function needed<T>(value: T | undefined, error: string): T {
   if (value === undefined) throw new Error(error)
@@ -59,9 +59,11 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
     data.users.push({ id, role: 'student', name, status, branchId: actor.branchId })
     return id
   }
-  const enroll = (studentId: string, groupId: string | undefined) => {
+  const enroll = (studentId: string, groupId: string | undefined, reason?: ArchiveReason, completion?: CourseCompletion) => {
     const existing = data.enrollments.find(item => item.studentId === studentId && !item.endedAt)
-    if (existing && existing.groupId !== groupId) existing.endedAt = now
+    if (existing && existing.groupId !== groupId) {
+      Object.assign(existing, { endedAt: now, endReason: groupId ? 'transfer' : reason, completion })
+    }
     if (groupId && existing?.groupId !== groupId) data.enrollments.push({ studentId, groupId, startedAt: now })
   }
   const log = (text: string, groupId?: string) => data.activity.unshift({
@@ -199,10 +201,13 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
       if (!Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 240) {
         throw new Error('Длительность занятия — от 15 до 240 минут.')
       }
+      const startsAt = date(command.startsAt)
+      const historical = command.status === 'completed' || command.status === 'cancelled'
+        || (command.status === 'scheduled' && startsAt < now)
       const lesson = {
         id: previous?.id ?? crypto.randomUUID(), groupId: group.id, title, body: command.body.trim().slice(0, 6_000),
-        startsAt: date(command.startsAt), status: command.status, cancellationReason,
-        durationMinutes, roomId, substituteId,
+        startsAt, status: command.status, cancellationReason,
+        durationMinutes, roomId, substituteId, teacherAtTime: historical ? previous?.teacherAtTime ?? group.teacherId : undefined,
         teacherPlan: teacherPlan === undefined ? previous?.teacherPlan : teacherPlan || undefined,
       }
       assertScheduleSlot(data, lesson, group)
@@ -267,8 +272,12 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
     }
     case 'announcement': {
       requireRole('teacher', 'manager')
-      if (command.audience === 'branch') requireRole('manager')
-      const audience = command.audience === 'branch' ? { branchId: actor.branchId } : { groupId: groupFor(command.groupId).id }
+      if (command.audience === 'branch' || command.groupIds) requireRole('manager')
+      const ids = command.groupIds && [...new Set(command.groupIds)]
+      if (ids && !ids.length) throw new Error('Выберите хотя бы одну группу.')
+      const audience = command.audience === 'branch' ? { branchId: actor.branchId }
+        : ids ? { groupIds: ids.map(id => groupFor(id).id) }
+          : { groupId: groupFor(command.groupId ?? '').id }
       const title = materialTitle(command.title)
       data.announcements.unshift({ ...audience, id: crypto.randomUUID(), authorId: actor.id, title,
         body: clean(command.body, 'Текст объявления'), createdAt: now })
@@ -291,6 +300,7 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
           : !prior.rewardId && prior.delta === delta && prior.reason === reason)) return
         throw new Error('Такой номер операции уже использован.')
       }
+      if (reward?.active === false) throw new Error('Награда недоступна для обмена.')
       if (command.type === 'redeem' && command.expectedPrice !== undefined && command.expectedPrice !== -delta) {
         throw new Error('Стоимость награды изменилась. Откройте форму заново и проверьте сумму.')
       }
@@ -305,8 +315,10 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
       const existing = command.id ? needed(data.rewards.find(item => item.id === command.id && item.branchId === actor.branchId), 'Награда недоступна.') : undefined
       if (!Number.isSafeInteger(command.price) || command.price < 1 || command.price > 100_000) throw new Error('Цена награды — целое число от 1 до 100 000 iCoins.')
       const title = materialTitle(command.title)
-      if (existing) Object.assign(existing, { title, price: command.price })
-      else data.rewards.push({ id: crypto.randomUUID(), branchId: actor.branchId, title, price: command.price })
+      if (command.active !== undefined && typeof command.active !== 'boolean') throw new Error('Выберите доступность награды.')
+      const values = { title, price: command.price, active: command.active ?? existing?.active ?? true }
+      if (existing) Object.assign(existing, values)
+      else data.rewards.push({ ...values, id: crypto.randomUUID(), branchId: actor.branchId })
       return
     }
     case 'student': {
@@ -316,9 +328,20 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
       if (command.status === 'archived' && !existing) throw new Error('В архив можно перенести только существующий профиль.')
       const group = command.groupId && command.status !== 'archived' ? groupFor(command.groupId) : undefined
       const name = clean(command.name, 'Имя', 100)
+      const reason = command.status === 'archived' ? command.archiveReason : undefined
+      if (reason && !Object.hasOwn(archiveReasons, reason)) throw new Error('Выберите основание для архива.')
       const id = existing?.id ?? createStudent(name, command.status)
+      let completion: CourseCompletion | undefined
+      if (reason) {
+        const current = needed(data.enrollments.find(item => item.studentId === id && !item.endedAt), 'У ученика нет текущего зачисления.')
+        if (reason === 'completed') {
+          const completedGroup = groupFor(current.groupId)
+          const course = needed(data.courses.find(item => item.id === completedGroup.courseId), 'Курс недоступен.')
+          completion = { studentName: name, groupTitle: completedGroup.title, courseTitle: course.title }
+        }
+      }
       if (existing) Object.assign(existing, { name, status: command.status })
-      enroll(id, group?.id)
+      enroll(id, group?.id, reason, completion)
       log(`Обновлён профиль: ${name}`, group?.id)
       return
     }
@@ -333,8 +356,18 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
       const values = { title, courseId: command.courseId, level: command.level, teacherId: command.teacherId }
       if (existing && existing.teacherId !== values.teacherId) {
         const reassigned = { ...existing, ...values }
-        for (const lesson of data.lessons.filter(item => item.groupId === existing.id && !item.substituteId
-          && Date.parse(item.startsAt) >= Date.parse(now))) assertScheduleSlot(data, lesson, reassigned)
+        const lessons = data.lessons.filter(item => item.groupId === existing.id)
+        for (const lesson of lessons) {
+          if (lesson.status === 'draft') continue
+          if (lesson.status === 'scheduled' && lesson.startsAt >= now) {
+            if (!lesson.substituteId) assertScheduleSlot(data, lesson, reassigned)
+          } else {
+            lesson.teacherAtTime ??= existing.teacherId
+          }
+        }
+        const assignee = data.users.find(user => user.id === values.teacherId)!
+        data.announcements.unshift({ id: crypto.randomUUID(), groupId: existing.id, authorId: actor.id,
+          title: 'Изменился преподаватель группы', body: values.title + ' · ' + assignee.name, createdAt: now })
       }
       if (existing) Object.assign(existing, values)
       else data.groups.push({ ...values, id, branchId: actor.branchId })
@@ -450,6 +483,18 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
       requireRole('manager')
       const item = needed(data.feedback?.find(item => item.id === command.id && item.branchId === actor.branchId), 'Отзыв недоступен.')
       item.reviewedAt ??= now
+      return
+    }
+    case 'certificate': {
+      requireRole('manager')
+      const student = studentFor(command.studentId)
+      const enrollment = needed(data.enrollments.find(entry => entry.studentId === student.id && entry.groupId === command.groupId
+        && entry.startedAt === command.enrollmentStartedAt && entry.endedAt && entry.endReason === 'completed'), 'Сначала зафиксируйте завершение курса.')
+      const completion = needed(enrollment.completion, 'Данные завершения курса недоступны.')
+      const certificates = data.certificates ??= []
+      if (certificates.some(item => item.studentId === student.id && item.groupId === enrollment.groupId && item.enrollmentStartedAt === enrollment.startedAt)) return
+      certificates.unshift({ ...completion, id: crypto.randomUUID(), branchId: actor.branchId, studentId: student.id,
+        groupId: enrollment.groupId, enrollmentStartedAt: enrollment.startedAt, completedAt: enrollment.endedAt!, issuedAt: now })
       return
     }
     case 'preferences': {

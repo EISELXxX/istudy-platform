@@ -1,4 +1,4 @@
-import { localDay } from './billing.ts'
+import { localDay, shiftDay } from './billing.ts'
 import type { View } from './model.ts'
 import { effectiveTeacher, lessonDuration } from './schedule-policy.ts'
 
@@ -28,6 +28,8 @@ export function branchReport(data: View, from: string, to: string) {
   const taskGroup = new Map(data.homework.map(task => [task.id, task.groupId]))
   const reviewed = data.submissions.filter(answer => answer.status !== 'submitted' && inRange(answer.reviewedAt ?? answer.updatedAt))
   const accepted = reviewed.filter(answer => answer.status === 'accepted')
+  const manualReviews = data.submissions.flatMap(answer => [...(answer.previousAttempts ?? []), answer])
+    .filter(answer => answer.reviewedBy && inRange(answer.reviewedAt ?? answer.updatedAt))
   const groupMap = new Map(data.groups.map(group => [group.id, group]))
   const groups = data.groups.map(group => {
     const groupMarks = marks.filter(mark => lessonMap.get(mark.lessonId)?.groupId === group.id)
@@ -41,7 +43,7 @@ export function branchReport(data: View, from: string, to: string) {
   const teachers = data.users.filter(user => user.role === 'teacher').map(teacher => {
     const assigned = lessons.filter(lesson => lesson.status !== 'cancelled' && effectiveTeacher(lesson, groupMap.get(lesson.groupId)) === teacher.id)
     return { id: teacher.id, name: teacher.name, lessons: assigned.length, minutes: assigned.reduce((sum, lesson) => sum + lessonDuration(lesson), 0),
-      reviewed: reviewed.filter(answer => answer.reviewedBy === teacher.id).length }
+      reviewed: manualReviews.filter(answer => answer.reviewedBy === teacher.id).length }
   })
   const coins = data.coins.filter(item => inRange(item.createdAt))
   return {
@@ -58,6 +60,16 @@ export function branchReport(data: View, from: string, to: string) {
     enrollments: (data.leads ?? []).filter(lead => lead.enrolledAt && inRange(lead.enrolledAt)).length,
     groups, teachers,
   }
+}
+
+export function retentionSummary(data: View, from: string, to: string, today = localDay()) {
+  const periods = data.billingPeriods ?? []
+  const observed = periods.filter(period => between(period.endsOn, from, to) && shiftDay(period.endsOn, 7) <= today)
+  const renewed = observed.filter(period => periods.some(next => next.studentId === period.studentId
+    && next.startsOn > period.endsOn && next.startsOn <= shiftDay(period.endsOn, 7))).length
+  const departures = new Set(data.enrollments.filter(entry => entry.endReason === 'withdrawn' && entry.endedAt
+    && between(localDay(entry.endedAt), from, to)).map(entry => entry.studentId)).size
+  return { observed: observed.length, renewed, departures }
 }
 
 function csvCell(value: string | number) {

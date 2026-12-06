@@ -271,17 +271,26 @@ export function Announcements({ data, run }: { data: View; run: Run }) {
   const manager = data.actor.role === 'manager'
   const canPublish = manager || (data.actor.role === 'teacher' && data.groups.length > 0)
   const audiences = groupOptions(data)
-  if (manager) audiences.unshift(['branch', 'Весь филиал'])
+  if (manager) {
+    if (data.groups.length) audiences.unshift(['groups', 'Несколько групп'])
+    audiences.unshift(['branch', 'Весь филиал'])
+  }
   return <>
     {data.actor.role === 'student' && <StudentReminders data={data} />}
     {canPublish && <details className="staff-creation"><summary>Новое объявление</summary>
       <ActionForm run={run} clear button="Опубликовать объявление" command={form => {
         const groupId = valueOf(form, 'group')
+        if (!groupId) throw new Error('Выберите получателей объявления.')
         const message = { type: 'announcement' as const, title: valueOf(form, 'title'), body: valueOf(form, 'body') }
-        return manager && groupId === 'branch' ? { ...message, audience: 'branch' } : { ...message, groupId }
+        if (manager && groupId === 'branch') return { ...message, audience: 'branch' }
+        if (manager && groupId === 'groups') return { ...message, groupIds: form.getAll('groupIds').map(String) }
+        return { ...message, groupId }
       }}>
         <SelectField name="group" label={manager ? 'Получатели объявления' : 'Группа получателей'} options={audiences}
           optional={manager ? 'Выберите получателей' : undefined} />
+        {manager && <fieldset className="quiz-question announcement-groups"><legend>Группы получателей</legend>
+          {data.groups.map(group => <label key={group.id}><input type="checkbox" name="groupIds" value={group.id} /> {group.title}</label>)}
+        </fieldset>}
         <TextField name="title" label="Заголовок объявления" />
         <TextField name="body" label="Текст объявления" multiline />
       </ActionForm>
@@ -289,7 +298,8 @@ export function Announcements({ data, run }: { data: View; run: Run }) {
     <Panel title={manager ? 'Объявления филиала' : 'Объявления'}>
       {data.announcements.length ? data.announcements.map(item => <article className="cab-record" key={item.id}>
         <h3>{item.title}</h3><p className="cab-text">{item.body}</p>
-        <p className="cab-muted">{formatDate(item.createdAt)} · {item.groupId ? groupName(data, item.groupId) : 'Весь филиал'}</p>
+        <p className="cab-muted">{formatDate(item.createdAt)} · {item.groupId ? groupName(data, item.groupId) : item.groupIds
+          ? data.groups.filter(group => item.groupIds?.includes(group.id)).map(group => group.title).join(', ') : 'Весь филиал'}</p>
         {item.lessonId && <Link className="text-link" to={'/cabinet/' + data.actor.role + '/schedule?lesson=' + encodeURIComponent(item.lessonId)}>Открыть занятие</Link>}
       </article>) : <Empty>Объявлений пока нет.</Empty>}
     </Panel>

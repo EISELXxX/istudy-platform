@@ -1,8 +1,8 @@
 import type { Data, Group, Lesson } from './model.ts'
 
 export const lessonDuration = (lesson?: Pick<Lesson, 'durationMinutes'>) => lesson?.durationMinutes ?? 60
-export const effectiveTeacher = (lesson: Pick<Lesson, 'substituteId'>, group?: Pick<Group, 'teacherId'>) =>
-  lesson.substituteId ?? group?.teacherId
+export const effectiveTeacher = (lesson: Pick<Lesson, 'substituteId' | 'teacherAtTime'>, group?: Pick<Group, 'teacherId'>) =>
+  lesson.substituteId ?? lesson.teacherAtTime ?? group?.teacherId
 
 export function lessonEnd(lesson: Lesson) {
   return Date.parse(lesson.startsAt) + lessonDuration(lesson) * 60_000
@@ -37,7 +37,8 @@ export function scheduleChange(data: Pick<Data, 'rooms' | 'users'>, oldLesson: L
     return { title: 'Занятие отменено', body: lesson.title + '. ' + lesson.cancellationReason }
   }
   if (lesson.status !== 'scheduled') return undefined
-  const moved = lesson.startsAt !== oldLesson.startsAt
+  const minute = (stamp: string) => Math.floor(Date.parse(stamp) / 60_000)
+  const moved = minute(lesson.startsAt) !== minute(oldLesson.startsAt)
   const changed = moved || lesson.roomId !== oldLesson.roomId || lesson.substituteId !== oldLesson.substituteId
     || lessonDuration(lesson) !== lessonDuration(oldLesson) || oldLesson.status === 'cancelled'
   if (!changed) return undefined

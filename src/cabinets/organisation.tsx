@@ -1,8 +1,9 @@
 import { Link, useSearchParams } from 'react-router'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { CertificatePreview, StudentCertificates } from './Certificates'
 import { effectiveTeacher, lessonDuration } from './schedule-policy'
 import { teacherStudentRecord, walletBalance } from './access'
-import { attendanceStatuses, demoCoinRules, levels, studentStatuses, type Command, type Group, type Level, type Reward, type StudentStatus, type User, type View } from './model'
+import { archiveReasons, attendanceStatuses, demoCoinRules, levels, studentStatuses, type ArchiveReason, type Command, type Group, type Level, type Reward, type StudentStatus, type User, type View } from './model'
 import { WorkshopIcon } from './WorkshopIcon'
 import { ActionForm, Empty, Panel, SelectField, TextField, formatDate, groupOptions, submissionStatuses, upcoming, userName, valueOf, type Run } from './ui'
 import { TeacherGroupTools } from './TeacherGroupTools'
@@ -146,6 +147,13 @@ export function StudentsPage({ data, run }: { data: View; run: Run }) {
     && (!course || rosterGroup(data, item)?.courseId === course))
 
   if (student) {
+    const certificateId = params.get('certificate')
+    if (certificateId) {
+      const back = new URLSearchParams(params)
+      back.delete('certificate')
+      return <CertificatePreview certificate={data.certificates?.find(item => item.id === certificateId && item.studentId === student.id)}
+        back={'?' + back.toString()} />
+    }
     const origin = new URLSearchParams(params)
     origin.delete('student')
     const enrolled = rosterGroup(data, student)
@@ -165,9 +173,10 @@ export function StudentsPage({ data, run }: { data: View; run: Run }) {
       <Panel title="История зачислений">
         {history.length ? <ul className="org-lines">{history.map(entry => <li key={entry.groupId + entry.startedAt}>
           <strong>{data.groups.find(item => item.id === entry.groupId)?.title ?? 'Группа'}</strong>
-          <span>{formatDate(entry.startedAt)} — {entry.endedAt ? formatDate(entry.endedAt) : 'сейчас'}</span>
+          <span>{formatDate(entry.startedAt)} — {entry.endedAt ? formatDate(entry.endedAt) : 'сейчас'}{entry.endReason && ' · ' + (entry.endReason === 'transfer' ? 'Перевод' : archiveReasons[entry.endReason])}</span>
         </li>)}</ul> : <Empty>Зачислений пока нет.</Empty>}
       </Panel>
+      <StudentCertificates data={data} studentId={student.id} enrollments={history} run={run} />
     </>
   }
   return <>
@@ -203,10 +212,15 @@ export function StudentsPage({ data, run }: { data: View; run: Run }) {
 function StudentEditor({ data, run, student }: { data: View; run: Run; student?: User }) {
   return <ActionForm run={run} clear={!student} button={student ? 'Сохранить профиль' : 'Добавить ученика'} command={form => ({
     type: 'student', id: student?.id, name: valueOf(form, 'name'), status: valueOf(form, 'status') as StudentStatus, groupId: valueOf(form, 'group') || undefined,
+    archiveReason: valueOf(form, 'archiveReason') as ArchiveReason || undefined,
   })}>
     <TextField name="name" label="Вымышленное имя ученика" initial={student?.name} />
     <SelectField name="status" label="Статус обучения" options={Object.entries(studentStatuses).filter(([value]) => student || value !== 'archived')} initial={student?.status} />
     {student && <p className="cab-muted">Статус «В архиве» закрывает текущее зачисление. История обучения сохранится.</p>}
+    {student && student.status !== 'archived' && enrollmentFor(data, student.id) && <div className="org-archive-reason">
+      <SelectField name="archiveReason" label="Причина архивации" optional="Без уточнения"
+        options={Object.entries(archiveReasons)} />
+    </div>}
     <SelectField name="group" label="Учебная группа" optional="Без группы" options={groupOptions(data)} initial={student && enrollmentFor(data, student.id)?.groupId} />
   </ActionForm>
 }
@@ -253,7 +267,7 @@ function MovementForm({ data, run, redeem = false }: { data: View; run: Run; red
     const studentId = valueOf(form, 'student')
     setMessage('')
     setError('')
-    const selectedReward = data.rewards.find(item => item.id === valueOf(form, 'reward'))
+    const selectedReward = data.rewards.find(item => item.active !== false && item.id === valueOf(form, 'reward'))
     if (redeem && !selectedReward) {
       setError('Награда недоступна. Выберите другую.')
       return
@@ -288,7 +302,7 @@ function MovementForm({ data, run, redeem = false }: { data: View; run: Run; red
     <form ref={fields} className="cab-form" hidden={Boolean(draft)} onSubmit={prepare}>
       {!redeem && <p className="cab-muted">Демоправила · домашняя работа +{demoCoinRules.homeworkAward}, посещение +{demoCoinRules.attendanceAward}. Сумму можно изменить.</p>}
       <SelectField name="student" label={redeem ? 'Ученик для обмена' : 'Ученик'} options={studentOptions} />
-      {redeem ? <SelectField name="reward" label="Награда" options={data.rewards.map(item => [item.id, `${item.title} · ${item.price} iCoins`])} /> : <>
+      {redeem ? <SelectField name="reward" label="Награда" options={data.rewards.filter(item => item.active !== false).map(item => [item.id, `${item.title} · ${item.price} iCoins`])} /> : <>
         {data.actor.role === 'manager' && <SelectField name="operation" label="Вид операции" options={[['credit', 'Начисление'], ['debit', 'Списание']]} />}
         <label className="cab-field">Количество iCoins<input name="amount" type="number" min={1} max={100000} step={1} defaultValue={demoCoinRules.homeworkAward} required /></label>
         <TextField name="reason" label="Причина операции" />
@@ -322,7 +336,7 @@ export function CoinsPage({ data, run }: { data: View; run: Run }) {
     {student && <Panel title="Мой баланс"><p className="cab-balance">{walletBalance(data, data.actor.id)} iCoins</p></Panel>}
     {!student && students.length > 0 && <div className="org-actions">
       <Fold title="Новая операция" icon="coins"><MovementForm data={data} run={run} /></Fold>
-      {manager && data.rewards.length > 0 && <Fold title="Обмен на награду" icon="coins"><MovementForm data={data} run={run} redeem /></Fold>}
+      {manager && data.rewards.some(item => item.active !== false) && <Fold title="Обмен на награду" icon="coins"><MovementForm data={data} run={run} redeem /></Fold>}
     </div>}
     <Panel title={student ? 'История iCoins' : 'Журнал операций'}>
       {!student && <label className="cab-field org-student-filter">Ученик<select value={selected} onChange={event => setSelected(event.target.value)}>
@@ -336,7 +350,7 @@ export function CoinsPage({ data, run }: { data: View; run: Run }) {
       <li key={user.id}><strong>{user.name}</strong><span>{walletBalance(data, user.id)} iCoins</span></li>)}</ul> : <Empty>Нет доступных учеников.</Empty>}</Fold>}
     {data.actor.role !== 'teacher' && <Panel title="Каталог демонаград">
       {data.rewards.length ? data.rewards.map(reward => manager ? <details className="org-group" key={reward.id}>
-        <summary><strong>{reward.title}</strong> <span className="org-count">{reward.price} iCoins</span></summary>
+        <summary><strong>{reward.title}</strong> <span className="org-count">{reward.active === false ? 'Скрыта · ' : ''}{reward.price} iCoins</span></summary>
         <div className="org-group-body"><RewardEditor run={run} reward={reward} /></div>
       </details> : <div className="org-reward" key={reward.id}><strong>{reward.title}</strong><span>{reward.price} iCoins</span></div>) : <Empty>Демонаград пока нет.</Empty>}
       {manager && <Fold title="Добавить награду"><RewardEditor run={run} /></Fold>}
@@ -346,8 +360,10 @@ export function CoinsPage({ data, run }: { data: View; run: Run }) {
 
 function RewardEditor({ reward, run }: { reward?: Reward; run: Run }) {
   return <ActionForm run={run} clear={!reward} button={reward ? 'Сохранить награду' : 'Добавить награду'}
-    command={form => ({ type: 'reward', id: reward?.id, title: valueOf(form, 'title'), price: Number(valueOf(form, 'price')) })}>
+    command={form => ({ type: 'reward', id: reward?.id, title: valueOf(form, 'title'), price: Number(valueOf(form, 'price')), active: valueOf(form, 'availability') === 'active' })}>
     <TextField label="Название награды" name="title" initial={reward?.title} />
     <TextField label="Цена в iCoins" type="number" name="price" initial={reward?.price} />
+    <SelectField label="Доступность награды" name="availability" initial={reward?.active === false ? 'hidden' : 'active'}
+      options={[['active', 'Доступна для обмена'], ['hidden', 'Скрыта из каталога']]} />
   </ActionForm>
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { dayLabel, localDay, moneyLabel } from './billing'
-import { branchReport, toCsv } from './branch-reports'
+import { branchReport, retentionSummary, toCsv } from './branch-reports'
 import { feedbackCategories, type FeedbackCategory, type View } from './model'
 import { ActionForm, Empty, Panel, SelectField, TextField, formatDate, groupName, userName, valueOf, type Run } from './ui'
 import './manager-reports.css'
@@ -28,6 +28,7 @@ function BranchReportPanel({ data }: { data: View }) {
   const [to, setTo] = useState(today)
   const valid = Boolean(from && to && from <= to)
   const report = valid ? branchReport(data, from, to) : null
+  const retention = valid ? retentionSummary(data, from, to, today) : null
   const attendance = report?.marks ? report.attended + ' / ' + report.marks : 'Нет отметок'
   const branch = data.branches[0]?.title ?? 'Филиал'
   const metrics = report ? [
@@ -52,6 +53,9 @@ function BranchReportPanel({ data }: { data: View }) {
         ['Группы', group.title, 'Принято работ', group.accepted],
         ['Группы', group.title, 'Средний балл', group.average ?? 'Нет оценок'])
     }
+    if (retention) rows.push(['Продления', branch, 'Периодов с истёкшим сроком наблюдения', retention.observed],
+      ['Продления', branch, 'Продлено в течение 7 дней', retention.renewed],
+      ['Продления', branch, 'Учеников с отмеченным уходом', retention.departures])
     for (const teacher of report.teachers) {
       rows.push(['Преподаватели', teacher.name, 'Занятий в расписании', teacher.lessons],
         ['Преподаватели', teacher.name, 'Минут в расписании', teacher.minutes],
@@ -103,6 +107,13 @@ function BranchReportPanel({ data }: { data: View }) {
           </tr>)}</tbody>
         </table> : <Empty>Групп пока нет.</Empty>}
       </Panel>
+      {retention && <Panel title="Продления и уход">
+        <p className="cab-muted">Считаются периоды, после окончания которых прошло не меньше семи дней. Уход учитывается, если менеджер указал его при закрытии зачисления.</p>
+        <ul className="org-lines">
+          <li><strong>Продлено в течение семи дней</strong><span>{retention.observed ? retention.renewed + ' / ' + retention.observed : 'Периодов пока нет'}</span></li>
+          <li><strong>Прекратили обучение</strong><span>{retention.departures}</span></li>
+        </ul>
+      </Panel>}
       <Panel title="Нагрузка преподавателей">
         <p className="cab-muted">Занятия в расписании без отмен. Ручные проверки учитываются по сохранённому автору проверки.</p>
         {report.teachers.length ? <table className="org-table org-analytics">

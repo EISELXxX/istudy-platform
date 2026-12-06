@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { canSeeLesson, projectView } from '../src/cabinets/access.ts'
+import { canSeeLesson } from '../src/cabinets/access.ts'
 import { createCabinetStore } from '../src/cabinets/store.ts'
 import { seedData } from '../src/cabinets/seed.ts'
 
@@ -91,5 +91,34 @@ test('billing marks partial and full payments, rejects duplicates and overlappin
   assert.equal((await store.read('student')).billingPeriods!.length, 2)
   assert.equal((await store.read('student')).payments!.reduce((total, item) => total + item.amount, 0), 30000)
   assert.deepEqual((await store.read('teacher')).billingPeriods, [])
+  await store.close()
+})
+
+
+test('a manager can hide a reward without invalidating exchanges already confirmed', async () => {
+  const store = createCabinetStore('manager-reward-availability')
+  const exchange = { type: 'redeem', id: 'completed-exchange', studentId: 'ayan', rewardId: 'bookmark', expectedPrice: 20 } as const
+  await store.run('manager', exchange)
+  await store.run('manager', { type: 'reward', id: 'bookmark', title: 'Закладка', price: 20, active: false })
+  assert.equal((await store.read('student')).rewards.some(item => item.id === 'bookmark'), false)
+  await assert.rejects(store.run('manager', { ...exchange, id: 'new-exchange' }), /недоступна/i)
+  await store.run('manager', exchange)
+  assert.equal((await store.read('manager')).coins.filter(item => item.id === exchange.id).length, 1)
+  await store.close()
+})
+
+test('a single manager announcement can target several eligible groups', async () => {
+  const store = createCabinetStore('manager-announcement-groups')
+  await store.run('manager', { type: 'group', title: 'Вторая группа', teacherId: 'samat', courseId: 'pre-ielts', level: 'B1' })
+  const group = (await store.read('manager')).groups.find(item => item.title === 'Вторая группа')!
+  const command = { type: 'announcement', groupIds: ['evening', group.id], title: 'Общее расписание', body: 'Проверьте время.' } as const
+  await assert.rejects(store.run('teacher', command), /недоступно/i)
+  await assert.rejects(store.run('manager', { ...command, groupIds: ['evening', 'other-group'] }), /группа недоступна/i)
+  await store.run('manager', command)
+  const manager = await store.read('manager')
+  assert.equal(manager.announcements.filter(item => item.title === command.title).length, 1)
+  assert.equal((await store.read('student')).announcements.filter(item => item.title === command.title).length, 1)
+  await store.run('manager', { type: 'student', id: 'ayan', name: 'Аян Садыков', status: 'active', groupId: group.id })
+  assert.equal((await store.read('student')).announcements.filter(item => item.title === command.title).length, 1)
   await store.close()
 })

@@ -50,7 +50,10 @@ export function projectView(data: Data, role: Role): View {
   const schedules = new Set(lessons.map(item => item.groupId))
   const lessonGroups = data.groups.filter(group => schedules.has(group.id) && !groupIds.has(group.id))
   for (const group of lessonGroups) teachers.add(group.teacherId)
-  for (const lesson of lessons) if (lesson.substituteId) teachers.add(lesson.substituteId)
+  for (const lesson of lessons) {
+    if (lesson.substituteId) teachers.add(lesson.substituteId)
+    if (lesson.teacherAtTime) teachers.add(lesson.teacherAtTime)
+  }
   const roomIds = new Set(lessons.map(item => item.roomId))
   const materials = data.materials.filter(item => groupIds.has(item.groupId)
     && (actor.role !== 'student' || !item.lessonId || lessons.some(lesson => lesson.id === item.lessonId && lesson.status !== 'cancelled')))
@@ -67,6 +70,7 @@ export function projectView(data: Data, role: Role): View {
     actor, groups, enrollments, lessonGroups, materials,
     leads: actor.role === 'manager' ? (data.leads ?? []).filter(lead => lead.branchId === actor.branchId) : [],
     billingPeriods,
+    certificates: (data.certificates ?? []).filter(item => actor.role !== 'teacher' && item.branchId === actor.branchId && canSeeStudent(item.studentId)),
     payments: (data.payments ?? []).filter(payment => billingIds.has(payment.periodId)),
     feedback: (data.feedback ?? []).filter(item => item.branchId === actor.branchId
       && (actor.role === 'manager' || (actor.role === 'student' && item.studentId === actor.id))),
@@ -87,10 +91,11 @@ export function projectView(data: Data, role: Role): View {
     submissions: data.submissions.filter(item => homeworkIds.has(item.homeworkId) && canSeeStudent(item.studentId)),
     attendance: data.attendance.filter(item => lessonIds.has(item.lessonId) && (actor.role !== 'student' || item.studentId === actor.id)),
     coins: data.coins.filter(item => canSeeStudent(item.studentId)),
-    rewards: actor.role === 'teacher' ? [] : data.rewards.filter(item => item.branchId === actor.branchId),
+    rewards: actor.role === 'teacher' ? [] : data.rewards.filter(item => item.branchId === actor.branchId
+      && (actor.role === 'manager' || item.active !== false)),
     announcements: data.announcements.filter(item => item.groupId
       ? groupIds.has(item.groupId)
-      : item.branchId === actor.branchId && actor.status !== 'archived'),
+      : item.groupIds ? item.groupIds.some(id => groupIds.has(id)) : item.branchId === actor.branchId && actor.status !== 'archived'),
     attempts: data.attempts.filter(item => item.studentId === actor.id && materialIds.has(item.materialId)),
     activity: actor.role === 'student' ? [] : data.activity.filter(item => item.branchId === actor.branchId
       && (actor.role === 'manager' || item.actorId === actor.id || (item.groupId && groupIds.has(item.groupId)))),

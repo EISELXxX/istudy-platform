@@ -102,3 +102,5 @@
 }
 
 .org-archived { color: var(--ist-color-text-muted); background: var(--ist-color-surface-subtle); }
+
+.cab-form:not(:has(select[name="status"] option[value="archived"]:checked)) .org-archive-reason { display: none; }

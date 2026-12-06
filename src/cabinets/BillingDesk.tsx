@@ -94,7 +94,7 @@ function BillingRow({ period, data, run }: { period: BillingPeriod; data: View; 
           <ActionForm run={run} clear button="Сохранить оплату" command={(fields, id) => ({
             type: 'billing-payment', id, periodId: period.id, amount: Number(valueOf(fields, 'payment')), receivedOn: valueOf(fields, 'receivedOn'),
           })}>
-            <TextField name="payment" label="Внесённая сумма (₸)" type="number" initial={balance.balance} />
+            <TextField name="payment" label="Внесённая сумма (₸)" type="number" />
             <TextField name="receivedOn" label="Дата оплаты" type="date" initial={today} />
           </ActionForm>
         </details>}

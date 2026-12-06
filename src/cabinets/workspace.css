@@ -52,3 +52,6 @@
 .quiz-builder > button, .quiz-question > button { justify-self: start; }
 .quiz-question { margin: 0; padding: .85rem; border: 1px solid var(--line); border-radius: var(--ist-radius-control); }
 .quiz-question legend { padding-inline: .35rem; font-weight: 700; }
+
+.cab-form:not(:has(select[name="group"] option[value="groups"]:checked)) .announcement-groups { display: none; }
+.announcement-groups label { min-height: 2rem; }

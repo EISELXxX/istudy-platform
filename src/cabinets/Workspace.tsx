@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Navigate } from 'react-router'
+import { Navigate, useSearchParams } from 'react-router'
 import { WorkshopShell, sectionLabel } from './WorkshopShell'
+import { CertificatePreview, StudentCertificates } from './Certificates'
 import { CampusProgress } from './CampusProgress'
 import { StaffHome } from './StaffHome'
 import { Today } from './Today'
@@ -116,19 +117,7 @@ function CabinetContent({ section, data, run, reset, resetting }: { section: str
     case 'teachers': return <TeachersPage data={data} />
     case 'analytics': return <ManagerAnalytics data={data} run={run} />
     case 'progress': return <CampusProgress data={data} />
-    case 'profile': return <>
-      <StudentProfile data={data} />
-      <StudentBilling data={data} />
-      <StudentFeedback data={data} run={run} />
-      <Panel title="Настройки обзора">
-        <ActionForm run={run} button="Сохранить настройку" command={form => ({
-          type: 'preferences', overviewMaterials: Number(valueOf(form, 'materials')) as 3 | 7,
-        })}>
-          <SelectField name="materials" label="Количество материалов на главной кабинета"
-            options={[['3', '3 материала'], ['7', '7 материалов']]} initial={String(data.actor.overviewMaterials ?? 3)} />
-        </ActionForm>
-      </Panel>
-    </>
+    case 'profile': return <StudentProfilePage data={data} run={run} />
     case 'branches': return <Panel title="Рабочий филиал">
       <p>{data.branches[0]?.title} · демонстрационная площадка</p>
       <p>Этот профиль менеджера работает в пределах своего филиала.</p>
@@ -136,6 +125,27 @@ function CabinetContent({ section, data, run, reset, resetting }: { section: str
     </Panel>
     default: return data.actor.role === 'student' ? <Today data={data} /> : <StaffHome data={data} />
   }
+}
+
+function StudentProfilePage({ data, run }: { data: View; run: Run }) {
+  const [params] = useSearchParams()
+  const certificate = params.get('certificate')
+  if (certificate) return <CertificatePreview certificate={data.certificates?.find(item => item.id === certificate)}
+    back="/cabinet/student/profile" />
+  return <>
+    <StudentProfile data={data} />
+    <StudentBilling data={data} />
+    <StudentCertificates data={data} studentId={data.actor.id} />
+    <StudentFeedback data={data} run={run} />
+    <Panel title="Настройки обзора">
+      <ActionForm run={run} button="Сохранить настройку" command={form => ({
+        type: 'preferences', overviewMaterials: Number(valueOf(form, 'materials')) as 3 | 7,
+      })}>
+        <SelectField name="materials" label="Количество материалов на главной кабинета"
+          options={[['3', '3 материала'], ['7', '7 материалов']]} initial={String(data.actor.overviewMaterials ?? 3)} />
+      </ActionForm>
+    </Panel>
+  </>
 }
 
 function StudentProfile({ data }: { data: View }) {

@@ -16,3 +16,16 @@
   .manager-print table :is(th,td) { display: table-cell; padding: .25rem; }
   .manager-print table .org-mobile-label { display: none; }
 }
+
+.ws-frame .certificate-sheet {
+  display: grid;
+  gap: .8rem;
+  justify-items: center;
+  text-align: center;
+  padding: clamp(1.35rem, 5vw, 4rem);
+  border: 2px solid var(--ist-color-brand);
+}
+.certificate-student { font: 700 clamp(1.9rem, 4vw, 3rem)/1.1 var(--campus-display); }
+@media print {
+  .ws-frame .manager-print .certificate-sheet { padding: 18mm; border: 1px solid black; }
+}
