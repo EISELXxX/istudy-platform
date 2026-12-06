@@ -33,6 +33,11 @@ export function seedData(today = new Date()): Data {
       { studentId: 'aliya', groupId: 'evening', startedAt: date(-21) },
       { studentId: 'other-student', groupId: 'other-group', startedAt: date(-21) },
     ],
+    rooms: [
+      { id: 'north-room-1', branchId: 'north', title: 'Аудитория 1', capacity: 12 },
+      { id: 'north-room-2', branchId: 'north', title: 'Аудитория 2', capacity: 8 },
+      { id: 'east-room-1', branchId: 'east', title: 'Аудитория 1', capacity: 10 },
+    ],
     lessons: [
       { id: 'reading', groupId: 'evening', title: 'Reading · True, False, Not Given', body: 'Сравниваем утверждение с тем, что действительно сказано в тексте.', startsAt: date(-3), status: 'completed' },
       { id: 'listening', groupId: 'evening', title: 'Listening · Числа и даты', body: 'Определяем по контексту, какой ответ ожидается.', startsAt: date(2), status: 'scheduled' },

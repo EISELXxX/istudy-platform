@@ -1,5 +1,5 @@
 import type { Role } from '../roles.ts'
-import { demoActors, type Data, type Group, type User, type View } from './model.ts'
+import { demoActors, type Data, type Group, type Homework, type Lesson, type User, type View } from './model.ts'
 
 export function actorFor(data: Data, role: Role) {
   const actor = data.users.find(user => user.id === demoActors[role] && user.role === role)
@@ -15,6 +15,22 @@ export function canSeeGroup(data: Data, actor: User, group: Group) {
     && data.enrollments.some(item => item.studentId === actor.id && item.groupId === group.id && !item.endedAt)
 }
 
+export function canSeeLesson(data: Data, actor: User, lesson: Lesson) {
+  const group = data.groups.find(item => item.id === lesson.groupId)
+  if (!group || group.branchId !== actor.branchId) return false
+  if (canSeeGroup(data, actor, group)) return actor.role !== 'student' || lesson.status !== 'draft'
+  return actor.role === 'teacher' && lesson.substituteId === actor.id && lesson.status !== 'draft'
+}
+
+export function groupStudents(data: Pick<Data, 'users' | 'enrollments'>, groupId: string) {
+  const ids = new Set(data.enrollments.filter(entry => entry.groupId === groupId && !entry.endedAt).map(entry => entry.studentId))
+  return data.users.filter(user => user.role === 'student' && user.status === 'active' && ids.has(user.id))
+}
+
+export function isHomeworkRecipient(task: Pick<Homework, 'studentId'>, studentId: string) {
+  return !task.studentId || task.studentId === studentId
+}
+
 export function walletBalance(data: Pick<Data, 'coins'>, studentId: string) {
   return data.coins.reduce((sum, item) => item.studentId === studentId ? sum + item.delta : sum, 0)
 }
@@ -27,10 +43,18 @@ export function projectView(data: Data, role: Role): View {
     && (actor.role !== 'student' || entry.studentId === actor.id))
   const activeStudents = new Set(enrollments.filter(entry => !entry.endedAt).map(entry => entry.studentId))
   const teachers = new Set(groups.map(group => group.teacherId))
-  const homework = data.homework.filter(item => groupIds.has(item.groupId))
+  const homework = data.homework.filter(item => groupIds.has(item.groupId) && (actor.role !== 'student' || isHomeworkRecipient(item, actor.id)))
   const homeworkIds = new Set(homework.map(item => item.id))
-  const lessons = data.lessons.filter(item => groupIds.has(item.groupId) && (actor.role !== 'student' || item.status !== 'draft'))
-  const lessonIds = new Set(lessons.map(item => item.id))
+  const lessons = data.lessons.filter(item => canSeeLesson(data, actor, item))
+  const lessonIds = new Set(lessons.filter(item => actor.role !== 'teacher' || groupIds.has(item.groupId)).map(item => item.id))
+  const schedules = new Set(lessons.map(item => item.groupId))
+  const lessonGroups = data.groups.filter(group => schedules.has(group.id) && !groupIds.has(group.id))
+  for (const group of lessonGroups) teachers.add(group.teacherId)
+  for (const lesson of lessons) {
+    if (lesson.substituteId) teachers.add(lesson.substituteId)
+    if (lesson.teacherAtTime) teachers.add(lesson.teacherAtTime)
+  }
+  const roomIds = new Set(lessons.map(item => item.roomId))
   const materials = data.materials.filter(item => groupIds.has(item.groupId)
     && (actor.role !== 'student' || !item.lessonId || lessons.some(lesson => lesson.id === item.lessonId && lesson.status !== 'cancelled')))
   const materialIds = new Set(materials.map(item => item.id))
@@ -40,8 +64,26 @@ export function projectView(data: Data, role: Role): View {
     return data.users.some(user => user.id === id && user.role === 'student' && user.branchId === actor.branchId)
   }
 
+  const billingPeriods = (data.billingPeriods ?? []).filter(period => actor.role !== 'teacher' && canSeeStudent(period.studentId))
+  const billingIds = new Set(billingPeriods.map(period => period.id))
   return {
-    actor, groups, enrollments, lessons, materials, homework,
+    actor, groups, enrollments, lessonGroups, materials,
+    leads: actor.role === 'manager' ? (data.leads ?? []).filter(lead => lead.branchId === actor.branchId) : [],
+    billingPeriods,
+    certificates: (data.certificates ?? []).filter(item => actor.role !== 'teacher' && item.branchId === actor.branchId && canSeeStudent(item.studentId)),
+    payments: (data.payments ?? []).filter(payment => billingIds.has(payment.periodId)),
+    feedback: (data.feedback ?? []).filter(item => item.branchId === actor.branchId
+      && (actor.role === 'manager' || (actor.role === 'student' && item.studentId === actor.id))),
+    lessons: lessons.map(lesson => {
+      if (actor.role === 'teacher' && groupIds.has(lesson.groupId)) return lesson
+      const { teacherPlan, ...visible } = lesson
+      return visible
+    }),
+    rooms: (data.rooms ?? []).filter(room => room.branchId === actor.branchId && (actor.role === 'manager' || roomIds.has(room.id))),
+    homework: actor.role === 'teacher' ? homework : homework.map(task => task.quiz
+      ? { ...task, quiz: task.quiz.map(({ answers, ...question }) => question) } : task),
+    teacherNotes: actor.role === 'teacher' ? (data.teacherNotes ?? []).filter(note => note.teacherId === actor.id && activeStudents.has(note.studentId)) : [],
+    groupTopics: actor.role === 'teacher' ? (data.groupTopics ?? []).filter(topic => groupIds.has(topic.groupId)) : [],
     branches: data.branches.filter(branch => branch.id === actor.branchId),
     courses: data.courses,
     users: data.users.filter(user => actor.id === user.id || (user.branchId === actor.branchId
@@ -49,10 +91,33 @@ export function projectView(data: Data, role: Role): View {
     submissions: data.submissions.filter(item => homeworkIds.has(item.homeworkId) && canSeeStudent(item.studentId)),
     attendance: data.attendance.filter(item => lessonIds.has(item.lessonId) && (actor.role !== 'student' || item.studentId === actor.id)),
     coins: data.coins.filter(item => canSeeStudent(item.studentId)),
-    rewards: actor.role === 'teacher' ? [] : data.rewards.filter(item => item.branchId === actor.branchId),
-    announcements: data.announcements.filter(item => groupIds.has(item.groupId)),
+    rewards: actor.role === 'teacher' ? [] : data.rewards.filter(item => item.branchId === actor.branchId
+      && (actor.role === 'manager' || item.active !== false)),
+    announcements: data.announcements.filter(item => item.groupId
+      ? groupIds.has(item.groupId)
+      : item.groupIds ? item.groupIds.some(id => groupIds.has(id)) : item.branchId === actor.branchId && actor.status !== 'archived'),
     attempts: data.attempts.filter(item => item.studentId === actor.id && materialIds.has(item.materialId)),
     activity: actor.role === 'student' ? [] : data.activity.filter(item => item.branchId === actor.branchId
       && (actor.role === 'manager' || item.actorId === actor.id || (item.groupId && groupIds.has(item.groupId)))),
+  }
+}
+
+export function teacherStudentRecord(data: View, studentId: string) {
+  if (data.actor.role !== 'teacher') return undefined
+  const groups = new Set(data.groups.filter(group => group.teacherId === data.actor.id).map(group => group.id))
+  const enrollments = data.enrollments.filter(entry => entry.studentId === studentId && groups.has(entry.groupId))
+  if (!enrollments.some(entry => !entry.endedAt)) return undefined
+  const student = data.users.find(user => user.id === studentId && user.role === 'student')
+  if (!student) return undefined
+
+  const groupIds = new Set(enrollments.map(entry => entry.groupId))
+  const lessonIds = new Set(data.lessons.filter(lesson => groupIds.has(lesson.groupId)).map(lesson => lesson.id))
+  const homeworkIds = new Set(data.homework.filter(task => groupIds.has(task.groupId)).map(task => task.id))
+  return {
+    student,
+    enrollments: enrollments.sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
+    attendance: data.attendance.filter(mark => mark.studentId === studentId && lessonIds.has(mark.lessonId)),
+    submissions: data.submissions.filter(answer => answer.studentId === studentId && homeworkIds.has(answer.homeworkId))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
   }
 }

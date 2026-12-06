@@ -1,16 +1,34 @@
+@font-face {
+  font-family: "Campus Display";
+  src: url("./assets/fonts/campus-display.woff") format("woff");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Campus Sans";
+  src: url("./assets/fonts/noto-sans-regular.woff") format("woff");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Campus Sans";
+  src: url("./assets/fonts/noto-sans-bold.woff") format("woff");
+  font-weight: 700;
+  font-display: swap;
+}
 :root {
-  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  font-family: var(--ist-font-family);
   color-scheme: light;
-  --ink: #17293d;
-  --muted: #4e5e6c;
-  --paper: #f7f7f1;
+  --ink: var(--ist-color-text);
+  --muted: var(--ist-color-text-muted);
+  --paper: var(--ist-color-paper);
   --surface: #fff;
-  --line: #d5dbd7;
-  --primary: #163f5b;
-  --primary-hover: #0e3048;
-  --accent: #a44525;
-  --accent-soft: #ffe3ce;
-  --green-soft: #e3eee7;
+  --line: var(--ist-color-border);
+  --primary: var(--ist-color-brand);
+  --primary-hover: var(--ist-color-brand-hover);
+  --accent: var(--ist-color-accent);
+  --accent-soft: var(--ist-color-accent-soft);
+  --green-soft: var(--ist-color-nav-active);
   --radius: .65rem;
   --content: 72rem;
   color: var(--ink);
@@ -38,18 +56,8 @@ button { font: inherit; }
   justify-content: space-between;
   gap: 1rem;
 }
-.brand { display: inline-flex; align-items: center; gap: .6rem; text-decoration: none; font-size: 1.65rem; font-weight: 800; letter-spacing: -.05em; }
-.brand-mark {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: .45rem;
-  background: var(--primary);
-  color: white;
-  font: italic 700 1.45rem Georgia, serif;
-}
-.brand-dot, .accent { color: var(--accent); }
+.brand { display: inline-flex; align-items: center; width: fit-content; min-height: 44px; text-decoration: none; color: var(--campus-night); font: 700 1.75rem/1 var(--ist-font-family); letter-spacing: -.075em; }
+.accent { color: var(--accent); }
 .public-nav { display: flex; align-items: center; gap: 1.75rem; }
 .public-nav a, .text-link { color: var(--primary); font-weight: 650; text-underline-offset: .24em; }
 .public-nav a { text-decoration: none; }
@@ -161,3 +169,6 @@ mark { color: var(--ink); background: var(--accent-soft); }
   .role-icon { width: 2rem; height: 2rem; }
   .role-action { display: none; }
 }
+
+.brand { gap: .12em; letter-spacing: -.072em; }
+.brand-symbol { flex: none; width: 1.68em; height: auto; }
