@@ -64,7 +64,7 @@ export type Command =
   | { type: 'review'; submissionId: string; feedback: string; result: Review }
   | { type: 'attendance'; lessonId: string; marks: { studentId: string; status: Mark }[] }
   | { type: 'coin'; id: string; studentId: string; delta: number; reason: string }
-  | { type: 'redeem'; id: string; studentId: string; rewardId: string }
+  | { type: 'redeem'; id: string; studentId: string; rewardId: string; expectedPrice?: number }
   | { type: 'reward'; id?: string; title: string; price: number }
   | { type: 'student'; id?: string; name: string; groupId?: string; status: StudentStatus }
   | { type: 'group'; id?: string; title: string; courseId: string; level: Level; teacherId: string }

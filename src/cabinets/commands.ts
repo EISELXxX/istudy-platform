@@ -143,6 +143,9 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
           : !prior.rewardId && prior.delta === delta && prior.reason === reason)) return
         throw new Error('Такой номер операции уже использован.')
       }
+      if (command.type === 'redeem' && command.expectedPrice !== undefined && command.expectedPrice !== -delta) {
+        throw new Error('Стоимость награды изменилась. Откройте форму заново и проверьте сумму.')
+      }
       if (!Number.isSafeInteger(delta) || delta === 0 || Math.abs(delta) > 100_000) throw new Error('Укажите целое число iCoins от 1 до 100 000.')
       if (role === 'teacher' && delta < 0) throw new Error('Преподаватель может только начислять iCoins.')
       if (walletBalance(data, student.id) + delta < 0) throw new Error('Недостаточно iCoins для операции.')

@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Command, View } from './model'
 
-export type Run = (command: Command) => Promise<void>
+export type Run = (command: Command) => Promise<View>
 export type Option = readonly [value: string, label: string]
 const dateFormat = new Intl.DateTimeFormat('ru-KZ', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Almaty' })
 const appClock = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Almaty' })
