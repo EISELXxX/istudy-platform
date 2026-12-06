@@ -42,6 +42,9 @@ export function createCabinetStore(name = 'istudy-cabinets') {
         return projectView(data, role)
       } catch (error) {
         await completed.catch(() => undefined)
+        if (error instanceof DOMException && error.name === 'QuotaExceededError') {
+          throw new Error('В хранилище браузера закончилось место. Запись не сохранена. Освободите место и повторите попытку.')
+        }
         throw error
       }
     },

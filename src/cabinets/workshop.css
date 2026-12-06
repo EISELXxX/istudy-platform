@@ -71,7 +71,7 @@
 }
 
 .ws-frame .button-primary:focus-visible {outline-offset:3px;}
-.ws-frame .today-calendar :focus-visible {outline-color:var(--ist-color-focus-on-dark);}
+.ws-frame .today-calendar :focus-visible {outline-color:var(--ist-color-focus);}
 
 /* Electric Campus: night rail, quiet working surface and a single active tab. */
 .ws-rail {background:var(--campus-night); color:#fff; border-right:0;}

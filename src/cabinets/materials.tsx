@@ -92,7 +92,7 @@ function MaterialList({ data }: { data: View }) {
   }, [location.state, location.key])
   return <section className="mat-page">
     <header className="mat-heading">
-      <div><p className="mat-context">{isTeacher ? 'Преподавательская' : 'Учебные материалы'}</p><h1>Библиотека</h1></div>
+      <div><h1>Библиотека</h1><p className="mat-library-group">{data.groups.length === 1 ? data.groups[0].title : isTeacher ? 'Материалы ваших групп' : 'Материалы вашей группы'}</p></div>
       {isTeacher && data.groups.length > 0 && <Link className="button button-primary" to={materialPath(data) + '/new' + suffix}>Новый материал <span aria-hidden="true">＋</span></Link>}
     </header>
     <div className="mat-browser">
@@ -114,7 +114,7 @@ function MaterialList({ data }: { data: View }) {
       {visible.length ? <ul className="mat-rows">{visible.map(material => {
         const lesson = data.lessons.find(l => l.id === material.lessonId)
         return <li key={material.id}><Link className="mat-row" id={'mat-row-' + material.id} onClick={() => { lastListVisit = { key: location.key, materialId: material.id, scrollY: window.scrollY } }} to={materialPath(data, material.id) + suffix}>
-          <span className="mat-icon"><FileMark/></span><span className="mat-row-main">
+          <span className="mat-icon" aria-hidden="true"><FileMark/></span><span className="mat-row-main">
             <span className="mat-tag" lang="en">{material.category}</span>
             <strong>{material.title}</strong>
             <small>{lesson?.title ?? groupName(data, material.groupId)}</small>

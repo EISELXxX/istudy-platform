@@ -103,3 +103,23 @@ test('publication receipt identifies the committed material when titles repeat',
     await store.close()
   }
 })
+
+test('reward redemption uses the price the manager confirmed across two tabs', async () => {
+  const checkout = createCabinetStore('quoted-reward')
+  const catalogue = createCabinetStore('quoted-reward')
+  const redemption = { type: 'redeem', id: 'checkout', studentId: 'ayan', rewardId: 'bookmark', expectedPrice: 20 } as const
+  const edit = { type: 'reward', id: 'bookmark', title: 'Закладка', price: 25 } as const
+  try {
+    await catalogue.run('manager', edit)
+    await assert.rejects(checkout.run('manager', redemption), /стоимость/i)
+    assert.ok(!(await checkout.read('student')).coins.some(entry => entry.id === redemption.id))
+    await checkout.run('manager', { ...redemption, expectedPrice: 25 })
+    await catalogue.run('manager', { ...edit, price: 30 })
+    await checkout.run('manager', { ...redemption, expectedPrice: 25 })
+    const receipts = (await checkout.read('student')).coins.filter(entry => entry.id === redemption.id)
+    assert.deepEqual(receipts.map(entry => entry.delta), [-25])
+  } finally {
+    await checkout.close()
+    await catalogue.close()
+  }
+})

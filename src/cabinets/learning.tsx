@@ -1,16 +1,33 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { answerPath, ReviewAnswer, ReviewQueue, Status } from './HomeworkReview'
 import { Practice } from './materials'
 export { Library } from './materials'
-import type { Lesson, LessonStatus, Material, Review, View } from './model'
+import type { Lesson, LessonStatus, Material, View } from './model'
 import { ActionForm, Empty, Panel, SelectField, TextField, formatDate, groupName, groupOptions, inputDate, lessonStatuses, localDate, submissionStatuses, upcoming, userName, valueOf, type Run } from './ui'
 
+function useOpenRow(prefix: string, id: string | null) {
+  useEffect(() => {
+    if (!id) return
+    const frame = requestAnimationFrame(() => {
+      const row = document.getElementById(prefix + id)
+      if (!(row instanceof HTMLDetailsElement)) return
+      row.open = true
+      row.querySelector('summary')?.focus({ preventScroll: true })
+      row.scrollIntoView({ block: 'nearest' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [prefix, id])
+}
+
 export function Schedule({ data, run, history = false }: { data: View; run: Run; history?: boolean }) {
+  const [params] = useSearchParams()
+  useOpenRow('lesson-', params.get('lesson'))
   const upcomingLessons = upcoming(data)
   const nextIds = new Set(upcomingLessons.map(item => item.id))
   const past = data.lessons.filter(item => !nextIds.has(item.id)).sort((a, b) => b.startsAt.localeCompare(a.startsAt))
   return <>
-    {data.actor.role !== 'student' && data.groups.length > 0 && <Panel title="Добавить занятие"><LessonEditor data={data} run={run} /></Panel>}
+    {data.actor.role !== 'student' && data.groups.length > 0 && <details className="staff-creation"><summary>Добавить занятие</summary><LessonEditor data={data} run={run} /></details>}
     {!history && <Panel title="Предстоящие занятия">{upcomingLessons.length
       ? upcomingLessons.map(lesson => <LessonDetails key={lesson.id} lesson={lesson} data={data} run={run} />)
       : <Empty>Предстоящих занятий пока нет.</Empty>}</Panel>}
@@ -38,7 +55,7 @@ function LessonDetails({ lesson, data, run }: { lesson: Lesson; data: View; run:
   const group = data.groups.find(item => item.id === lesson.groupId)
   const linked = data.materials.filter(item => item.lessonId === lesson.id)
   const homework = data.homework.filter(item => item.lessonId === lesson.id)
-  return <details className="cab-item">
+  return <details className="cab-item" id={'lesson-' + lesson.id}>
     <summary><strong>{lesson.title}</strong> <span>{formatDate(lesson.startsAt)} · {lessonStatuses[lesson.status]}</span></summary>
     <div className="cab-detail">
       <p>{group?.title} · {group && userName(data, group.teacherId)}</p>
@@ -75,19 +92,14 @@ export function HomeworkPage({ data, run }: { data: View; run: Run }) {
   const [group, setGroup] = useState(data.groups[0]?.id ?? '')
   const [params] = useSearchParams()
   const taskId = params.get('task')
-  useEffect(() => {
-    if (!taskId) return
-    const frame = requestAnimationFrame(() => {
-      const row = document.getElementById('homework-' + taskId)
-      if (!(row instanceof HTMLDetailsElement)) return
-      row.open = true
-      row.querySelector('summary')?.focus({ preventScroll: true })
-      row.scrollIntoView({ block: 'nearest' })
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [taskId])
+  useOpenRow('homework-', taskId)
+  const answerId = params.get('answer')
+  const teacher = data.actor.role === 'teacher'
+  useOpenRow('homework-form-', teacher ? params.get('new') : null)
+  if (teacher && answerId) return <ReviewAnswer key={answerId} data={data} run={run} answerId={answerId} />
   return <>
-    {data.actor.role === 'teacher' && data.groups.length > 0 && <Panel title="Назначить домашнее задание">
+    {teacher && <ReviewQueue data={data} />}
+    {teacher && data.groups.length > 0 && <details id="homework-form-1" className="staff-creation"><summary>Назначить домашнее задание</summary>
       <ActionForm run={run} clear button="Назначить задание" command={form => ({ type: 'homework', groupId: group,
         title: valueOf(form, 'title'), body: valueOf(form, 'body'), dueAt: inputDate(valueOf(form, 'due')), lessonId: valueOf(form, 'lesson') || undefined })}>
         <label className="cab-field">Группа<select value={group} onChange={event => setGroup(event.target.value)} required>
@@ -98,7 +110,7 @@ export function HomeworkPage({ data, run }: { data: View; run: Run }) {
         <TextField name="due" label="Срок сдачи (Казахстан)" type="datetime-local" />
         <LessonSelect data={data} groupId={group} />
       </ActionForm>
-    </Panel>}
+    </details>}
     <Panel title={data.actor.role === 'student' ? 'Мои задания' : 'Назначенные задания'}>
       {data.homework.length ? data.homework.map(task => {
         const submissions = data.submissions.filter(answer => answer.homeworkId === task.id)
@@ -114,15 +126,9 @@ export function HomeworkPage({ data, run }: { data: View; run: Run }) {
                   command={form => ({ type: 'submit', homeworkId: task.id, body: valueOf(form, 'answer') })}>
                   <TextField name="answer" label="Текст ответа" initial={own?.body} multiline />
                 </ActionForm>}
-            </> : submissions.length ? submissions.map(answer => <div className="cab-review" key={answer.id}>
-              <h3>{userName(data, answer.studentId)} · {submissionStatuses[answer.status]}</h3>
-              <p className="cab-text">{answer.body}</p>
-              {answer.status === 'submitted' ? <ActionForm run={run} button="Сохранить проверку"
-                command={form => ({ type: 'review', submissionId: answer.id, feedback: valueOf(form, 'feedback'), result: valueOf(form, 'result') as Review })}>
-                <TextField name="feedback" label="Комментарий преподавателя" multiline />
-                <SelectField name="result" label="Результат проверки" options={[['accepted', 'Принято'], ['revise', 'Нужна доработка']]} />
-              </ActionForm> : <p className="cab-text">{answer.feedback}</p>}
-            </div>) : <Empty>Ответов пока нет.</Empty>}
+            </> : submissions.length ? <ul className="review-list">{submissions.map(answer => <li key={answer.id}>
+              <Link to={answerPath(answer.id)}><strong>{userName(data, answer.studentId)}</strong><Status status={answer.status} /></Link>
+            </li>)}</ul> : <Empty>Ответов пока нет.</Empty>}
           </div>
         </details>
       }) : <Empty>Заданий пока нет.</Empty>}
@@ -155,13 +161,13 @@ export function AttendancePage({ data, run }: { data: View; run: Run }) {
 
 export function Announcements({ data, run }: { data: View; run: Run }) {
   return <>
-    {data.actor.role === 'teacher' && data.groups.length > 0 && <Panel title="Новое объявление">
+    {data.actor.role === 'teacher' && data.groups.length > 0 && <details className="staff-creation"><summary>Новое объявление</summary>
       <ActionForm run={run} clear button="Опубликовать объявление" command={form => ({ type: 'announcement', groupId: valueOf(form, 'group'), title: valueOf(form, 'title'), body: valueOf(form, 'body') })}>
         <SelectField name="group" label="Группа получателей" options={groupOptions(data)} />
         <TextField name="title" label="Заголовок объявления" />
         <TextField name="body" label="Текст объявления" multiline />
       </ActionForm>
-    </Panel>}
+    </details>}
     <Panel title="Объявления группы">
       {data.announcements.length ? data.announcements.map(item => <article className="cab-record" key={item.id}>
         <h3>{item.title}</h3><p className="cab-text">{item.body}</p><p className="cab-muted">{formatDate(item.createdAt)} · {groupName(data, item.groupId)}</p>
