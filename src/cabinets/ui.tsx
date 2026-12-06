@@ -8,7 +8,8 @@ const appClock = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeStyl
 export const formatDate = (value: string) => dateFormat.format(new Date(value))
 export const localDate = (value: string) => appClock.format(new Date(value)).replace(' ', 'T')
 export const inputDate = (value: string) => `${value}:00+05:00`
-export const groupName = (data: View, id: string) => data.groups.find(group => group.id === id)?.title ?? 'Учебная группа'
+export const groupName = (data: View, id: string) => (data.groups.find(group => group.id === id)
+  ?? data.lessonGroups?.find(group => group.id === id))?.title ?? 'Учебная группа'
 export const userName = (data: View, id: string) => data.users.find(user => user.id === id)?.name ?? 'Демопрофиль'
 export const groupOptions = (data: View): Option[] => data.groups.map(group => [group.id, group.title])
 export const valueOf = (data: FormData, key: string) => String(data.get(key) ?? '')

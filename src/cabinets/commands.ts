@@ -1,4 +1,5 @@
 import type { Role } from '../roles.ts'
+import { assertScheduleSlot, lessonDuration, scheduleChange } from './schedule-policy.ts'
 import { gradeQuiz, validateQuiz } from './quiz.ts'
 import { materialAssets } from './material-assets.ts'
 import { actorFor, canSeeGroup, groupStudents, isHomeworkRecipient, projectView, walletBalance } from './access.ts'
@@ -177,12 +178,44 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
       const cancellationReason = command.status === 'cancelled'
         ? clean(command.cancellationReason ?? '', 'Причина отмены', 500)
         : undefined
-      const values = { groupId: group.id, title, body: command.body.trim().slice(0, 6_000),
+      if (command.roomId !== undefined || command.substituteId !== undefined) requireRole('manager')
+      const roomId = command.roomId === undefined ? previous?.roomId : command.roomId || undefined
+      const substituteId = command.substituteId === undefined ? previous?.substituteId : command.substituteId || undefined
+      if (roomId) needed(data.rooms?.find(room => room.id === roomId && room.branchId === actor.branchId), 'Аудитория недоступна.')
+      if (substituteId) needed(data.users.find(user => user.id === substituteId && user.role === 'teacher'
+        && user.branchId === actor.branchId), 'Выберите преподавателя своего филиала.')
+      const durationMinutes = command.durationMinutes ?? lessonDuration(previous)
+      if (!Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 240) {
+        throw new Error('Длительность занятия — от 15 до 240 минут.')
+      }
+      const lesson = {
+        id: previous?.id ?? crypto.randomUUID(), groupId: group.id, title, body: command.body.trim().slice(0, 6_000),
         startsAt: date(command.startsAt), status: command.status, cancellationReason,
-        ...(teacherPlan === undefined ? {} : { teacherPlan: teacherPlan || undefined }) }
-      if (previous) Object.assign(previous, values)
-      else data.lessons.push({ ...values, id: crypto.randomUUID() })
+        durationMinutes, roomId, substituteId,
+        teacherPlan: teacherPlan === undefined ? previous?.teacherPlan : teacherPlan || undefined,
+      }
+      assertScheduleSlot(data, lesson, group)
+      const change = scheduleChange(data, previous, lesson, group)
+      if (previous) Object.assign(previous, lesson)
+      else data.lessons.push(lesson)
+      if (change) data.announcements.unshift({ ...change, id: crypto.randomUUID(), groupId: group.id,
+        lessonId: lesson.id, authorId: actor.id, createdAt: now })
       log(command.status === 'cancelled' ? `Занятие отменено: ${title}` : `Занятие обновлено: ${title}`, group.id)
+      return
+    }
+    case 'room': {
+      requireRole('manager')
+      const rooms = data.rooms ??= []
+      const previous = command.id ? needed(rooms.find(item => item.id === command.id && item.branchId === actor.branchId), 'Аудитория недоступна.') : undefined
+      const title = clean(command.title, 'Название аудитории', 80)
+      if (!Number.isInteger(command.capacity) || command.capacity < 1 || command.capacity > 200) {
+        throw new Error('Вместимость — целое число от 1 до 200.')
+      }
+      if (rooms.some(room => room.id !== previous?.id && room.branchId === actor.branchId
+        && room.title.toLowerCase() === title.toLowerCase())) throw new Error('Аудитория с таким названием уже есть.')
+      if (previous) Object.assign(previous, { title, capacity: command.capacity })
+      else rooms.push({ id: crypto.randomUUID(), branchId: actor.branchId, title, capacity: command.capacity })
+      log('Обновлена аудитория: ' + title)
       return
     }
     case 'teacher-note': {
@@ -290,6 +323,11 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
       const title = materialTitle(command.title)
       const id = existing?.id ?? crypto.randomUUID()
       const values = { title, courseId: command.courseId, level: command.level, teacherId: command.teacherId }
+      if (existing && existing.teacherId !== values.teacherId) {
+        const reassigned = { ...existing, ...values }
+        for (const lesson of data.lessons.filter(item => item.groupId === existing.id && !item.substituteId
+          && Date.parse(item.startsAt) >= Date.parse(now))) assertScheduleSlot(data, lesson, reassigned)
+      }
       if (existing) Object.assign(existing, values)
       else data.groups.push({ ...values, id, branchId: actor.branchId })
       log(`Обновлена группа: ${title}`, id)

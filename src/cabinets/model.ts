@@ -33,7 +33,11 @@ export interface User {
 
 export interface Group { id: string; title: string; branchId: string; courseId: string; level: Level; teacherId: string }
 export interface Enrollment { studentId: string; groupId: string; startedAt: string; endedAt?: string }
-export interface Lesson { id: string; groupId: string; title: string; body: string; startsAt: string; status: LessonStatus; cancellationReason?: string; teacherPlan?: string }
+export interface Room { id: string; branchId: string; title: string; capacity: number }
+export interface Lesson {
+  id: string; groupId: string; title: string; body: string; startsAt: string; status: LessonStatus
+  cancellationReason?: string; teacherPlan?: string; durationMinutes?: number; roomId?: string; substituteId?: string
+}
 export interface MaterialFile { id: string; name: string; blob: Blob }
 export interface Material { id: string; groupId: string; authorId: string; title: string; body: string; category: Category; publishedAt: string; lessonId?: string; practice?: 'not-given'; resourceUrl?: string; files?: MaterialFile[] }
 export type HomeworkMode = 'online' | 'offline' | 'quiz'
@@ -61,7 +65,7 @@ export interface Attendance { lessonId: string; studentId: string; status: Mark 
 export interface Coin { id: string; studentId: string; authorId: string; delta: number; reason: string; createdAt: string; rewardId?: string }
 export interface Reward { id: string; branchId: string; title: string; price: number }
 export type Announcement = {
-  id: string; authorId: string; title: string; body: string; createdAt: string
+  id: string; authorId: string; title: string; body: string; createdAt: string; lessonId?: string
 } & ({ groupId: string; branchId?: never } | { groupId?: never; branchId: string })
 export interface Attempt { studentId: string; materialId: string; correct: boolean; updatedAt: string }
 export interface TeacherNote { teacherId: string; studentId: string; body: string; updatedAt: string }
@@ -76,6 +80,7 @@ export interface Data {
   groups: Group[]
   enrollments: Enrollment[]
   lessons: Lesson[]
+  rooms?: Room[]
   materials: Material[]
   homework: Homework[]
   submissions: Submission[]
@@ -89,11 +94,11 @@ export interface Data {
   groupTopics?: GroupTopic[]
 }
 
-export type View = Data & { actor: User }
+export type View = Data & { actor: User; lessonGroups?: Group[] }
 type TitleBody = { title: string; body: string }
 
 export type Command =
-  | ({ type: 'lesson'; id?: string; groupId: string; startsAt: string; status: LessonStatus; cancellationReason?: string; teacherPlan?: string } & TitleBody)
+  | ({ type: 'lesson'; id?: string; groupId: string; startsAt: string; status: LessonStatus; cancellationReason?: string; teacherPlan?: string; durationMinutes?: number; roomId?: string | null; substituteId?: string | null } & TitleBody)
   | ({ type: 'material'; id?: string; groupId: string; category: Category; lessonId?: string; resourceUrl?: string; copyFromId?: string; addFiles?: Omit<MaterialFile, 'id'>[]; removeFiles?: string[] } & TitleBody)
   | ({ type: 'homework'; groupId: string; dueAt: string; lessonId?: string; studentId?: string; mode?: HomeworkMode; quiz?: readonly QuizQuestion[] } & TitleBody)
   | ({ type: 'announcement' } & ({ groupId: string; audience?: never } | { groupId?: never; audience: 'branch' }) & TitleBody)
@@ -101,6 +106,7 @@ export type Command =
   | { type: 'quiz-submit'; homeworkId: string; answers: string[] }
   | { type: 'review'; submissionId: string; feedback: string; result: Review; score?: number; expectedRevision?: number }
   | { type: 'offline-result'; homeworkId: string; studentId: string; feedback: string; result: Review; score?: number; expectedRevision: number }
+  | { type: 'room'; id?: string; title: string; capacity: number }
   | { type: 'attendance'; lessonId: string; marks: { studentId: string; status: Mark }[] }
   | { type: 'coin'; id: string; studentId: string; delta: number; reason: string }
   | { type: 'redeem'; id: string; studentId: string; rewardId: string; expectedPrice?: number }

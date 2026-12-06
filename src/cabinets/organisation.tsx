@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from 'react-router'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { effectiveTeacher, lessonDuration } from './schedule-policy'
 import { teacherStudentRecord, walletBalance } from './access'
 import { attendanceStatuses, demoCoinRules, levels, studentStatuses, type Command, type Group, type Level, type Reward, type StudentStatus, type User, type View } from './model'
 import { WorkshopIcon } from './WorkshopIcon'
@@ -214,11 +215,13 @@ export function TeachersPage({ data }: { data: View }) {
   return <Panel title={data.branches[0]?.title ?? 'Преподаватели филиала'}>
     {teachers.length ? teachers.map(teacher => {
       const groups = data.groups.filter(group => group.teacherId === teacher.id)
-      const lessons = upcoming(data).filter(lesson => groups.some(group => group.id === lesson.groupId))
+      const lessons = upcoming(data).filter(lesson => effectiveTeacher(lesson, data.groups.find(group => group.id === lesson.groupId)) === teacher.id)
+      const total = lessons.reduce((minutes, lesson) => minutes + lessonDuration(lesson), 0)
       return <details className="org-group" key={teacher.id}>
         <summary><WorkshopIcon name="profile" /><span className="org-group-name"><strong>{teacher.name}</strong><small>{groups.map(group => group.title).join(' · ') || 'Группы пока не назначены'}</small></span><span className="org-count">Групп · {groups.length}</span></summary>
         <div className="org-group-body">
-          {lessons.length ? <ul className="org-lines">{lessons.map(lesson => <li key={lesson.id}><strong>{lesson.title}</strong><span>{formatDate(lesson.startsAt)}</span></li>)}</ul>
+          <p className="cab-muted">Предстоящая нагрузка · {lessons.length} занятий · {total} мин</p>
+          {lessons.length ? <ul className="org-lines">{lessons.map(lesson => <li key={lesson.id}><Link className="org-link" to={'/cabinet/manager/schedule?lesson=' + encodeURIComponent(lesson.id)}>{lesson.title}</Link><span>{formatDate(lesson.startsAt)}{lesson.substituteId ? ' · замена' : ''}</span></li>)}</ul>
             : <Empty>Предстоящих занятий нет.</Empty>}
         </div>
       </details>
