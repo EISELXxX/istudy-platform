@@ -1,3 +1,5 @@
+import { localDay, shiftDay } from './billing.ts'
+import { normalizeLessonSubjects } from './lesson-subjects.ts'
 import { addCampusRosters } from './campus-roster.ts'
 import { categories, type Data, type User } from './model.ts'
 
@@ -7,6 +9,9 @@ export function demoDirector(branchId = 'north'): User {
 
 export function seedData(today = new Date(), expanded = false): Data {
   const date = (days: number) => new Date(today.getTime() + days * 86_400_000).toISOString()
+  const lessonDate = (days: number) => expanded
+    ? new Date(shiftDay(localDay(today), days) + 'T18:00:00+05:00').toISOString()
+    : date(days)
   const examples = [
     ['Past Simple', 'Используйте Past Simple, когда действие закончилось в прошлом. Например: I visited the library yesterday.'],
     ['Слова для сравнения', 'Сравнивайте два предмета с помощью both, while и unlike.'],
@@ -45,8 +50,8 @@ export function seedData(today = new Date(), expanded = false): Data {
       { id: 'east-room-1', branchId: 'east', title: 'Аудитория 1', capacity: 10 },
     ],
     lessons: [
-      { id: 'reading', groupId: 'evening', title: 'Reading · True, False, Not Given', body: 'Сравниваем утверждение с тем, что действительно сказано в тексте.', startsAt: date(-3), status: 'completed' },
-      { id: 'listening', groupId: 'evening', title: 'Listening · Числа и даты', body: 'Определяем по контексту, какой ответ ожидается.', startsAt: date(2), status: 'scheduled' },
+      { id: 'reading', groupId: 'evening', title: 'Reading · True, False, Not Given', body: 'Сравниваем утверждение с тем, что действительно сказано в тексте.', startsAt: lessonDate(-3), status: 'completed' },
+      { id: 'listening', groupId: 'evening', title: 'Listening · Числа и даты', body: 'Определяем по контексту, какой ответ ожидается.', startsAt: lessonDate(2), status: 'scheduled' },
     ],
     materials: [
       ...categories.map((category, index) => ({
@@ -73,6 +78,9 @@ export function seedData(today = new Date(), expanded = false): Data {
     attempts: [],
     activity: [],
   }
-  if (expanded) addCampusRosters(data, today)
+  if (expanded) {
+    addCampusRosters(data, today)
+    normalizeLessonSubjects(data)
+  }
   return data
 }

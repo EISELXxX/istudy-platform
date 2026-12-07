@@ -1,3 +1,4 @@
+import type { LessonSubject } from './lesson-subjects.ts'
 import type { GroupCheck, GroupCheckCommand } from './group-checks.ts'
 import type { LibraryCommand, LibraryDocument, LibraryFolder } from './center-library.ts'
 import type { AttendanceParticipant } from './attendance-roster.ts'
@@ -55,7 +56,7 @@ export interface Certificate extends CourseCompletion {
 export interface Room { id: string; branchId: string; title: string; capacity: number }
 export interface Lesson {
   id: string; groupId: string; title: string; body: string; startsAt: string; status: LessonStatus
-  cancellationReason?: string; teacherPlan?: string; durationMinutes?: number; roomId?: string; substituteId?: string; teacherAtTime?: string; instructorId?: string
+  subject?: LessonSubject; cancellationReason?: string; teacherPlan?: string; durationMinutes?: number; roomId?: string; substituteId?: string; teacherAtTime?: string; instructorId?: string
 }
 export interface MaterialFile { id: string; name: string; blob: Blob }
 export interface Material { id: string; groupId: string; authorId: string; title: string; body: string; category: Category; publishedAt: string; sourceId?: string; sourceRevision?: string; lessonId?: string; practice?: 'not-given'; resourceUrl?: string; files?: MaterialFile[] }
@@ -172,7 +173,7 @@ export type Command =
   | AdminCommand
   | { type: 'publish-shared'; sourceId: string; groupId: string }
   | { type: 'data-request'; kind: DataRequestKind; reason: string }
-  | ({ type: 'lesson'; id?: string; groupId: string; startsAt: string; status: LessonStatus; cancellationReason?: string; teacherPlan?: string; durationMinutes?: number; roomId?: string | null; substituteId?: string | null } & TitleBody)
+  | ({ type: 'lesson'; id?: string; groupId: string; subject?: LessonSubject; startsAt: string; status: LessonStatus; cancellationReason?: string; teacherPlan?: string; durationMinutes?: number; roomId?: string | null; substituteId?: string | null } & TitleBody)
   | ({ type: 'material'; id?: string; groupId: string; category: Category; lessonId?: string; resourceUrl?: string; copyFromId?: string; addFiles?: Omit<MaterialFile, 'id'>[]; removeFiles?: string[] } & TitleBody)
   | ({ type: 'homework'; groupId: string; dueAt: string; lessonId?: string; studentId?: string; materialIds?: string[]; id?: string; expectedRevision?: number } & TitleBody)
   | ({ type: 'announcement' } & ({ groupId: string; groupIds?: never; audience?: never }

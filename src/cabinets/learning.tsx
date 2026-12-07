@@ -1,3 +1,5 @@
+import { lessonRange } from './calendar-time'
+import { lessonSubjects, subjectFromTitle, type LessonSubject } from './lesson-subjects'
 import { AttendanceJournal } from './AttendanceJournal'
 import { TeacherCalendar } from './TeacherCalendar'
 import { AnnouncementBoard } from './AnnouncementBoard'
@@ -104,7 +106,7 @@ function WeekSchedule({ data, params }: { data: View; params: URLSearchParams })
       return <li key={lesson.id}>
         <div>
           <Link className="org-link" to={'?' + new URLSearchParams({ week: week.start, lesson: lesson.id })}>{lesson.title}</Link>
-          <small>{[formatDate(lesson.startsAt), teacher && userName(data, teacher) + (lesson.substituteId ? ' (замена)' : ''), room?.title].filter(Boolean).join(' · ')}</small>
+          <small>{[dayLabel(localDay(lesson.startsAt)) + ' · ' + lessonRange(lesson), teacher && userName(data, teacher) + (lesson.substituteId ? ' (замена)' : ''), room?.title].filter(Boolean).join(' · ')}</small>
           {lesson.status === 'cancelled' && lesson.cancellationReason && <small>{lesson.cancellationReason}</small>}
         </div>
         <strong>{lesson.status === 'scheduled' ? change?.title ?? lessonStatuses.scheduled : lessonStatuses[lesson.status]}</strong>
@@ -118,14 +120,15 @@ function LessonEditor({ data, run, lesson, defaultGroup }: { data: View; run: Ru
   const options = Object.entries(lessonStatuses).filter(([status]) => status !== 'draft' || !lesson || lesson.status === 'draft')
   return <ActionForm run={run} button={lesson ? 'Сохранить занятие' : 'Создать занятие'} clear={!lesson}
     command={form => ({ type: 'lesson', id: lesson?.id, groupId: lesson?.groupId ?? valueOf(form, 'group'),
-      title: valueOf(form, 'title'), body: valueOf(form, 'body'), startsAt: inputDate(valueOf(form, 'starts')),
+      title: valueOf(form, 'subject'), subject: valueOf(form, 'subject') as LessonSubject, body: valueOf(form, 'body'), startsAt: inputDate(valueOf(form, 'starts')),
       status: valueOf(form, 'status') as LessonStatus, cancellationReason: valueOf(form, 'cancellationReason'),
       teacherPlan: data.actor.role === 'teacher' ? valueOf(form, 'teacherPlan') : undefined,
       durationMinutes: Number(valueOf(form, 'duration')),
       roomId: manager ? valueOf(form, 'room') || null : undefined,
       substituteId: manager ? valueOf(form, 'substitute') || null : undefined })}>
     {!lesson && <SelectField name="group" label="Группа" options={groupOptions(data)} initial={data.groups.find(group => group.id === defaultGroup)?.id} />}
-    <TextField name="title" label="Тема занятия" initial={lesson?.title} />
+    <SelectField name="subject" label="Направление занятия" options={lessonSubjects.map(subject => [subject, subject])}
+      initial={lesson?.subject ?? (lesson ? subjectFromTitle(lesson.title) : undefined)} />
     <TextField name="starts" label="Дата и время (Казахстан)" type="datetime-local" initial={lesson ? localDate(lesson.startsAt) : undefined} />
     <TextField name="duration" label="Длительность (минуты)" type="number" initial={lessonDuration(lesson)} />
     {manager && <>
@@ -140,7 +143,7 @@ function LessonEditor({ data, run, lesson, defaultGroup }: { data: View; run: Ru
       <TextField name="cancellationReason" label="Причина отмены" initial={lesson?.cancellationReason} required={false} />
       <p className="cab-muted">До 500 символов. Причину увидят ученики группы.</p>
     </div>
-    <TextField name="body" label="Объяснение к уроку" initial={lesson?.body} multiline required={false} />
+    <TextField name="body" label="Чем займёмся на занятии" initial={lesson?.body} multiline required={false} />
     {data.actor.role === 'teacher' && <TextField name="teacherPlan" label="План урока для преподавателя" initial={lesson?.teacherPlan} multiline required={false} />}
   </ActionForm>
 }
@@ -154,7 +157,7 @@ function LessonDetails({ lesson, data, run }: { lesson: Lesson; data: View; run:
   const linked = data.materials.filter(item => item.lessonId === lesson.id)
   const homework = data.homework.filter(item => item.lessonId === lesson.id)
   return <details className="cab-item" id={'lesson-' + lesson.id}>
-    <summary><strong>{lesson.title}</strong> <span>{formatDate(lesson.startsAt)} · {lessonStatuses[lesson.status]}</span></summary>
+    <summary><strong>{lesson.title}</strong> <span>{dayLabel(localDay(lesson.startsAt))} · {lessonRange(lesson)} · {lessonStatuses[lesson.status]}</span></summary>
     <div className="cab-detail">
       <p>{scheduleGroup?.title}{teacher && ' · ' + userName(data, teacher)}{lesson.substituteId && ' (замена)'}</p>
       <p className="cab-muted">{lessonDuration(lesson)} мин{room && ' · ' + room.title}</p>

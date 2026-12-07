@@ -1,11 +1,12 @@
+import type { LessonSubject } from './lesson-subjects.ts'
 import { localDay, shiftDay } from './billing.ts'
 import { type Data, type Group, type Lesson, type TeachingFocus, type User } from './model.ts'
 import { effectiveTeacher, lessonEnd } from './schedule-policy.ts'
 
-const subjects: { focus: TeachingFocus; topic: string; body: string }[] = [
-  { focus: 'Speaking', topic: 'Развёрнутый ответ', body: 'Отвечаем на вопрос, приводим причину и один конкретный пример.' },
-  { focus: 'Reading / Listening', topic: 'Ключевые детали', body: 'Находим перефразирование и выделяем числа, имена и даты на слух.' },
-  { focus: 'Writing / Grammar', topic: 'Абзац и связки', body: 'Собираем аргумент и проверяем согласование времён.' },
+const subjects: { focus: TeachingFocus; options: readonly LessonSubject[] }[] = [
+  { focus: 'Speaking', options: ['Speaking'] },
+  { focus: 'Reading / Listening', options: ['Reading', 'Listening'] },
+  { focus: 'Writing / Grammar', options: ['Writing', 'Grammar'] },
 ]
 
 const campuses = [
@@ -107,9 +108,10 @@ export function addCampusRosters(data: Data, today = new Date()) {
         if (!instructorId || (instructorId !== group.teacherId && !group.coTeacherIds.includes(instructorId))) continue
         const id = 'demo-lesson-' + group.id + '-' + subjectIndex
         if (data.lessons.some(lesson => lesson.id === id)) continue
-        const hour = ['10:00', '14:30', '18:00'][index]
-        const lesson: Lesson = { id, groupId: group.id, instructorId, title: subject.focus + ' · ' + subject.topic,
-          body: subject.body, status: 'scheduled', roomId: campus.room, startsAt: '', durationMinutes: 60 }
+        const hour = definition.title.includes('Утренняя') ? '10:00' : definition.title.includes('Дневная') ? '14:30' : '18:00'
+        const title = subject.options[index % subject.options.length]
+        const lesson: Lesson = { id, groupId: group.id, instructorId, title, subject: title,
+          body: '', status: 'scheduled', roomId: campus.room, startsAt: '', durationMinutes: 60 }
         for (let week = 0; week < 4; week++) {
           lesson.startsAt = new Date(shiftDay(day, 1 + subjectIndex * 2 + week * 7) + 'T' + hour + ':00+05:00').toISOString()
           if (available(data, group, lesson)) {

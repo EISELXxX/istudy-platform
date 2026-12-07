@@ -1,3 +1,4 @@
+import { lessonSubjects, subjectFromTitle } from './lesson-subjects.ts'
 import { executeGroupCheck } from './group-checks.ts'
 import { executeLibrary } from './center-library.ts'
 import { attendanceRoster } from './attendance-roster.ts'
@@ -213,7 +214,9 @@ export function execute(data: Data, role: Role, command: Command, now: string, t
       if (command.teacherPlan !== undefined) requireRole('teacher')
       const teacherPlan = command.teacherPlan?.trim()
       if (teacherPlan && teacherPlan.length > 6000) throw new Error('План урока должен занимать до 6000 символов.')
-      const title = materialTitle(command.title)
+      if (command.subject !== undefined && !lessonSubjects.includes(command.subject)) throw new Error('Выберите направление занятия.')
+      const subject = command.subject ?? (data.campusRosterVersion ? subjectFromTitle(command.title) : undefined)
+      const title = subject ?? materialTitle(command.title)
       const cancellationReason = command.status === 'cancelled'
         ? clean(command.cancellationReason ?? '', 'Причина отмены', 500)
         : undefined
@@ -231,7 +234,7 @@ export function execute(data: Data, role: Role, command: Command, now: string, t
       const historical = command.status === 'completed' || command.status === 'cancelled'
         || (command.status === 'scheduled' && startsAt < now)
       const lesson = {
-        id: previous?.id ?? crypto.randomUUID(), groupId: group.id, title, body: command.body.trim().slice(0, 6_000),
+        id: previous?.id ?? crypto.randomUUID(), groupId: group.id, subject, title, body: command.body.trim().slice(0, 6_000),
         startsAt, status: command.status, cancellationReason,
         durationMinutes, roomId, substituteId,
         instructorId: previous ? previous.instructorId : role === 'teacher' && actor.id !== group.teacherId ? actor.id : undefined,

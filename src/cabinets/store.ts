@@ -1,3 +1,4 @@
+import { normalizeLessonSubjects } from './lesson-subjects.ts'
 import { addCampusRosters } from './campus-roster.ts'
 import { openDB, type DBSchema } from 'idb'
 import type { Role } from '../roles.ts'
@@ -49,7 +50,9 @@ export function createCabinetStore(name = 'istudy-cabinets', expanded = false) {
       const completed = transaction.done
       try {
         const data = initialised(await transaction.store.get('data'))
-        if (addCampusRosters(data)) await transaction.store.put(data, 'data')
+        const rostersAdded = addCampusRosters(data)
+        const subjectsUpdated = normalizeLessonSubjects(data)
+        if (rostersAdded || subjectsUpdated) await transaction.store.put(data, 'data')
         await completed
         return db
       } catch (error) {
