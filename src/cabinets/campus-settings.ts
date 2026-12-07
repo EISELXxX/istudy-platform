@@ -24,6 +24,12 @@ export function courseDescription(course: Data['courses'][number]) {
   return course.description ?? (Object.hasOwn(descriptions, course.id) ? descriptions[course.id] : '')
 }
 
+const branchAddresses: Record<string, string> = {
+  north: 'Улица Бекхожина, 13/5',
+  east: 'Улица Академика Чокина, 38',
+  west: 'Улица Малайсары батыра, 6',
+}
+
 export function publicContent(data: Pick<Data, 'courses' | 'branches' | 'tariffs' | 'site'>) {
   return {
     ...(data.site ?? defaultSite),
@@ -32,7 +38,7 @@ export function publicContent(data: Pick<Data, 'courses' | 'branches' | 'tariffs
     })),
     tariffs: (data.tariffs ?? demoTariffs).filter(item => item.active),
     branches: data.branches.map((item, index) => ({
-      id: item.id, title: item.publicTitle || 'Филиал ' + (index + 1), address: item.address || 'Демонстрационная площадка',
+      id: item.id, title: item.publicTitle || 'Филиал ' + (index + 1), address: item.address || branchAddresses[item.id] || 'Демонстрационная площадка',
     })),
   }
 }

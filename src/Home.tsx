@@ -6,7 +6,16 @@ import { WorkshopIcon } from './cabinets/WorkshopIcon'
 import { moneyLabel } from './cabinets/billing'
 import { publicDefaults } from './cabinets/campus-settings'
 import { cabinetStore, watchWorkspace } from './cabinets/store'
+import bekkhozhina from './assets/branches/bekkhozhina.webp'
+import chokina from './assets/branches/chokina.webp'
+import malaysary from './assets/branches/malaysary.webp'
 import './home.css'
+
+const branchPhotos: Record<string, { src: string; alt: string }> = {
+  north: { src: bekkhozhina, alt: 'Зеркальный фасад с широким крыльцом' },
+  east: { src: chokina, alt: 'Синяя вывеска iStudy над входом рядом с елью' },
+  west: { src: malaysary, alt: 'Вход в iStudy с красной табличкой Test Centre' },
+}
 
 const steps = [
   ['Определяем уровень', 'На пробном уроке знакомимся с форматом и выясняем, какие навыки стоит подтянуть в первую очередь.'],
@@ -17,7 +26,7 @@ const steps = [
 const questions = [
   ['Что будет на пробном уроке?', 'Познакомитесь с форматом, выполните короткое задание и получите рекомендацию по уровню и программе.'],
   ['Как выбрать между Pre-IELTS и IELTS Preparation?', 'Pre-IELTS подходит для укрепления общего английского. IELTS Preparation — для практики заданий в формате экзамена. Начать можно с пробного урока.'],
-  ['Цены и филиалы настоящие?', 'Стоимость, расписание и филиалы показаны для примера. Форма демонстрирует, как могла бы выглядеть запись.'],
+  ['Что в этой версии демонстрационное?', 'На фотографиях показаны филиалы iStudy. Тарифы и расписание учебные. Форма демонстрирует, как могла бы выглядеть запись.'],
 ]
 
 const sectionNames = ['course', 'steps', 'prices', 'branches', 'faq', 'trial']
@@ -104,7 +113,10 @@ export function Home() {
         <h2 id="branches-title">Филиалы</h2>
         <ul className="landing-grid landing-branches">
           {content.branches.map(branch => (
-            <li key={branch.id}><WorkshopIcon name="branches"/><div><h3>{branch.title}</h3><p>{branch.address}</p></div></li>
+            <li key={branch.id}>
+              {branchPhotos[branch.id] && <img src={branchPhotos[branch.id].src} alt={branchPhotos[branch.id].alt} loading="lazy" />}
+              <div className="branch-caption"><h3>{branch.title}</h3><p>{branch.address}</p></div>
+            </li>
           ))}
         </ul>
         {content.contacts && <p className="director-copy">{content.contacts}</p>}
@@ -149,7 +161,7 @@ function TrialSignup({ courses, branches }: Pick<typeof publicDefaults, 'courses
           <label htmlFor="trial-branch">Филиал</label>
           <select id="trial-branch" required defaultValue="">
             <option value="" disabled>Выберите филиал</option>
-            {branches.map(branch => <option key={branch.id}>{branch.title}</option>)}
+            {branches.map(branch => <option key={branch.id}>{branch.title} · {branch.address}</option>)}
           </select>
           <button className="button button-primary" type="submit">Подтвердить демозапись</button>
           <p className="landing-success" role="status">

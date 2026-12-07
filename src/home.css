@@ -75,8 +75,9 @@
 .landing-price .overline { display: inline-block; margin-bottom: 1rem; padding: .22rem .65rem; color: var(--ist-color-accent); border-radius: var(--ist-radius-pill); background: var(--ist-color-nav-active); font-size: .73rem; text-transform: none; letter-spacing: 0; }
 .landing-price-amount { margin: .4rem 0 .75rem; }
 .landing-price-amount strong { color: var(--campus-night); font: 700 clamp(1.8rem,3.2vw,2.85rem)/1.1 var(--campus-display); }
-.landing-branches li { display: flex; align-items: flex-start; gap: .8rem; }
-.landing-branches svg { background: var(--ist-color-accent-soft); color: #794007; width: 2.7rem; height: 2.7rem; padding: .65rem; }
+.landing-branches li { overflow: hidden; background: var(--ist-color-surface); border-radius: 1.25rem; }
+.landing-branches img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: center bottom; }
+.branch-caption { padding: 1rem 1.2rem 1.25rem; }
 #branches > p { margin-top: 1rem; }
 .landing-questions, .login-actions, .landing-form, .profile-field, .profile-form { display: grid; gap: .6rem; min-width: 0; }
 .landing-questions details, .login-profiles { background: white; border-radius: 1.15rem; }
