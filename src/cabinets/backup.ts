@@ -30,8 +30,9 @@ async function encodeBlob(blob: Blob): Promise<StoredBlob> {
 }
 
 export async function createBackup(data: Data, createdAt: string): Promise<Backup> {
-  const { sessions, materials, ...records } = data
+  const { sessions, materials, libraryDocuments, ...records } = data
   const originals = new Map(materials.flatMap(material => (material.files ?? []).map(file => [file.id, file.blob] as const)))
+  for (const document of libraryDocuments ?? []) originals.set(document.id, document.blob)
   const files: Record<string, StoredBlob> = {}
   await Promise.all([...originals].map(async ([id, blob]) => { files[id] = await encodeBlob(blob) }))
   const payload = JSON.stringify({
@@ -39,6 +40,7 @@ export async function createBackup(data: Data, createdAt: string): Promise<Backu
     materials: materials.map(material => ({
       ...material, files: material.files?.map(({ id, name }) => ({ id, name })),
     })),
+    libraryDocuments: libraryDocuments?.map(({ blob, ...document }) => document),
     files,
   })
   const copy: Backup = { format, version: 1, createdAt, payload, sha256: await checksum(createdAt + '\n' + payload) }
@@ -88,5 +90,8 @@ export async function verifyBackup(input: string) {
       throw new Error('Одно из вложений учебного материала отсутствует.')
     }
   }
+  if (data.libraryDocuments !== undefined && (!Array.isArray(data.libraryDocuments)
+    || !data.libraryDocuments.every((file: unknown) => object(file) && typeof file.name === 'string'
+      && typeof file.id === 'string' && Object.hasOwn(files, file.id)))) throw new Error('Одно из вложений библиотеки отсутствует.')
   return { createdAt: copy.createdAt, branches: data.branches.length, materials: data.materials.length, files: Object.keys(files).length }
 }

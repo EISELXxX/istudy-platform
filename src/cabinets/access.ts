@@ -1,3 +1,4 @@
+import { canReadFolder, libraryFolders } from './center-library.ts'
 import type { Role } from '../roles.ts'
 import { attendanceRoster } from './attendance-roster.ts'
 import { DemoSessionError } from './demo-sessions.ts'
@@ -46,10 +47,13 @@ export function walletBalance(data: Pick<Data, 'coins'>, studentId: string) {
 
 export function projectView(data: Data, role: Role, token?: string): View {
   const actor = actorFor(data, role, token)
+  const folders = libraryFolders(data).filter(item => canReadFolder(data, actor, item))
+  const folderIds = new Set(folders.map(item => item.id))
+  const libraryDocuments = (data.libraryDocuments ?? []).filter(item => folderIds.has(item.folderId))
   if (actor.role === 'admin') {
     const { sessions, teacherNotes, materialBookmarks, homeworkDrafts, ...visible } = data
     return {
-      ...visible, actor, teacherNotes: [],
+      ...visible, actor, libraryFolders: folders, libraryDocuments, teacherNotes: [],
       sessions: (sessions ?? []).filter(item => Date.parse(item.expiresAt) > Date.now()).map(({ token: secret, ...item }) => item),
       lessons: data.lessons.map(({ teacherPlan, ...lesson }) => lesson),
       materials: data.materials.map(({ files, ...material }) => material),
@@ -89,7 +93,10 @@ export function projectView(data: Data, role: Role, token?: string): View {
   const billingPeriods = (data.billingPeriods ?? []).filter(period => actor.role !== 'teacher' && canSeeStudent(period.studentId))
   const billingIds = new Set(billingPeriods.map(period => period.id))
   return {
-    actor, groups, enrollments, lessonGroups, materials,
+    actor, groups, enrollments, lessonGroups, materials, libraryFolders: folders, libraryDocuments,
+    groupChecks: (data.groupChecks ?? []).filter(check => groupIds.has(check.groupId)).map(check => ({
+      ...check, results: actor.role === 'student' ? check.results.filter(item => item.studentId === actor.id) : check.results,
+    })),
     attendanceRosters: actor.role === 'teacher' ? Object.fromEntries(lessons
       .filter(lesson => lessonIds.has(lesson.id) && (lesson.status === 'completed' || lesson.status === 'scheduled'))
       .map(lesson => [lesson.id, attendanceRoster(data, lesson)])) : undefined,

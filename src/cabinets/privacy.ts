@@ -58,6 +58,8 @@ export function exportStudentData(data: Data, requestId: string, now: string) {
   return {
     exportedAt: now, profile: student, enrollments: data.enrollments.filter(owns),
     homework: data.homework.filter(owns).map(({ quiz, ...task }) => task),
+    libraryUploads: (data.libraryDocuments ?? []).filter(item => item.authorId === student.id).map(({ blob, ...file }) => ({ ...file, size: blob.size })),
+    groupChecks: (data.groupChecks ?? []).flatMap(check => check.results.some(owns) ? [{ ...check, results: check.results.filter(owns) }] : []),
     submissions: data.submissions.filter(owns), attendance: data.attendance.filter(owns),
     materialBookmarks: (data.materialBookmarks ?? []).filter(owns), homeworkDrafts: (data.homeworkDrafts ?? []).filter(owns),
     coins: data.coins.filter(owns), results: data.attempts.filter(owns), certificates: data.certificates?.filter(owns) ?? [],
@@ -77,6 +79,8 @@ function eraseStudent(data: Data, student: User, requestId: string) {
   data.materialBookmarks = data.materialBookmarks?.filter(other)
   data.homeworkDrafts = data.homeworkDrafts?.filter(item => other(item) && !tasks.has(item.homeworkId))
   data.attendance = data.attendance.filter(other)
+  data.libraryDocuments = data.libraryDocuments?.filter(item => item.authorId !== student.id)
+  for (const check of data.groupChecks ?? []) check.results = check.results.filter(other)
   data.coins = data.coins.filter(other)
   data.attempts = data.attempts.filter(other)
   data.teacherNotes = data.teacherNotes?.filter(other)

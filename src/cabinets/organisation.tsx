@@ -1,3 +1,4 @@
+import { TeacherGroups } from './TeacherGroups'
 import { homeworkResults } from './homework-results'
 import { Link, useSearchParams } from 'react-router'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
@@ -50,6 +51,7 @@ export function GroupsPage({ data, run }: { data: View; run: Run }) {
   }
   const toolsGroup = !manager ? params.get('tools') : null
   if (toolsGroup) return <TeacherGroupTools data={data} run={run} groupId={toolsGroup} />
+  if (!manager) return <TeacherGroups data={data} run={run} />
   return <>
     <Panel title={data.branches[0]?.title ?? 'Учебные группы'}>
       <div className="org-groups">
@@ -60,10 +62,6 @@ export function GroupsPage({ data, run }: { data: View; run: Run }) {
               <span className="org-group-name"><strong>{group.title}</strong><small>{userName(data, group.teacherId)}</small></span>
               <span className="org-count">Учеников · {roster.length}</span></summary>
             <div className="org-group-body">
-              {!manager && <div className="mat-actions">
-                <Link className="text-link" to={'/cabinet/teacher/library/new?group=' + encodeURIComponent(group.id)}>Новый материал для группы</Link>
-                <Link className="text-link" to={'?tools=' + encodeURIComponent(group.id)}>Программа и отчёт</Link>
-              </div>}
               {roster.length ? <ul className="org-lines">{roster.map(student => <li key={student.id}>
                 <div>{manager ? <Link className="org-link" to={'/cabinet/manager/students?student=' + encodeURIComponent(student.id)}>{student.name}</Link> : <Link className="org-link" to={'/cabinet/teacher/groups?student=' + encodeURIComponent(student.id)}>{student.name}</Link>}
                   <small>{student.status === 'active' ? 'Учится' : 'На паузе'}</small></div>

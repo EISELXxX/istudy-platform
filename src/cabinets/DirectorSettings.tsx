@@ -1,3 +1,4 @@
+import { CenterFiles } from './CenterFiles'
 import { Link, useSearchParams } from 'react-router'
 import type { DemoTariff, SharedMaterial } from './admin-model'
 import { courseDescription, defaultNotifications, defaultSite, demoTariffs } from './campus-settings'
@@ -16,7 +17,7 @@ export function DirectorSettings({ data, run }: { data: View; run: Run }) {
         key={id} to={'?tab=' + id} aria-current={id === tab ? 'page' : undefined}>{name}</Link>)}
     </nav>
     {tab === 'courses' && <AcademicSettings data={data} run={run} />}
-    {tab === 'shared' && <SharedLibrary data={data} run={run} />}
+    {tab === 'shared' && <><CenterFiles data={data} run={run} /><SharedLibrary data={data} run={run} /></>}
     {tab === 'site' && <SiteSettings data={data} run={run} />}
     {tab === 'messages' && <CommunicationSettings data={data} run={run} />}
   </>

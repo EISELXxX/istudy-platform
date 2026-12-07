@@ -1,3 +1,5 @@
+import { executeGroupCheck } from './group-checks.ts'
+import { executeLibrary } from './center-library.ts'
 import { attendanceRoster } from './attendance-roster.ts'
 import type { Role } from '../roles.ts'
 import { requestStudentData } from './privacy.ts'
@@ -80,6 +82,24 @@ export function execute(data: Data, role: Role, command: Command, now: string, t
   }
 
   switch (command.type) {
+    case 'group-check':
+    case 'group-check-results':
+      return executeGroupCheck(data, actor, command)
+    case 'library-folder':
+    case 'library-upload':
+    case 'library-remove':
+      return executeLibrary(data, actor, command, now)
+    case 'attendance-sheet': {
+      requireRole('teacher')
+      for (const row of command.rows) {
+        for (const mark of row.marks) {
+          const current = data.attendance.find(item => item.lessonId === row.lessonId && item.studentId === mark.studentId)
+          if (current?.status !== mark.previous) throw new Error('Отметки уже изменились. Обновите журнал, чтобы увидеть последние данные.')
+        }
+        execute(data, role, { type: 'attendance', lessonId: row.lessonId, marks: row.marks.map(({ studentId, status }) => ({ studentId, status })) }, now, token)
+      }
+      return
+    }
     case 'data-request':
       requireRole('student')
       requestStudentData(data, actor, command.kind, command.reason, now)
@@ -111,7 +131,8 @@ export function execute(data: Data, role: Role, command: Command, now: string, t
         : previous
       if (source) groupFor(source.groupId)
       const title = materialTitle(command.title)
-      const assets = materialAssets(data.materials, command, source, previous)
+      const libraryBytes = (data.libraryDocuments ?? []).reduce((size, file) => size + file.blob.size, 0)
+      const assets = materialAssets(data.materials, command, source, previous, libraryBytes)
       const body = command.body.trim()
       if (body.length > 6_000) throw new Error('Объяснение должно занимать до 6000 символов.')
       if (!body && !assets.resourceUrl && !assets.files?.length) throw new Error('Добавьте объяснение, ссылку или файл.')
@@ -131,8 +152,9 @@ export function execute(data: Data, role: Role, command: Command, now: string, t
       if (!previous && command.studentId && !groupStudents(data, group.id).some(student => student.id === command.studentId)) {
         throw new Error('Ученик недоступен в этой группе.')
       }
-      const materialIds = [...new Set(command.materialIds ?? [])]
+      const materialIds = [...new Set(command.materialIds ?? previous?.materialIds ?? [])]
       for (const id of materialIds) {
+        if (previous?.materialIds?.includes(id)) continue
         const material = needed(data.materials.find(item => item.id === id && item.groupId === group.id), 'Выберите материалы этой группы.')
         if (material.lessonId && !previous?.materialIds?.includes(id)) lessonLink(material.lessonId, group.id)
       }

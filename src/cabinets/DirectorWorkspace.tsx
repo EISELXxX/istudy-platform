@@ -161,6 +161,8 @@ const actionLabels: Record<string, string> = {
   'admin-privacy-export': 'Подготовлена копия данных ученика',
   'admin-revoke': 'Завершён демосеанс', student: 'Обновлён профиль ученика', group: 'Обновлена группа',
   lesson: 'Сохранено занятие', room: 'Обновлена аудитория', attendance: 'Отмечена посещаемость', material: 'Сохранён материал',
+  'library-folder': 'Сохранена папка библиотеки', 'library-upload': 'Загружены файлы', 'library-remove': 'Удалён файл',
+  'group-check': 'Создан зачёт', 'group-check-results': 'Сохранены отметки зачёта', 'attendance-sheet': 'Обновлён журнал посещаемости',
   homework: 'Сохранено задание', 'homework-delete': 'Удалено задание', review: 'Проверена работа', 'offline-result': 'Записан результат очной работы',
   announce: 'Объявление', announcement: 'Опубликовано объявление', coin: 'Операция iCoins', redeem: 'Обмен награды',
   reward: 'Изменён каталог наград', lead: 'Обновлена заявка', 'lead-enroll': 'Зачислен ученик',

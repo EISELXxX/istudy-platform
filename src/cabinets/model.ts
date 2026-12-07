@@ -1,3 +1,5 @@
+import type { GroupCheck, GroupCheckCommand } from './group-checks.ts'
+import type { LibraryCommand, LibraryDocument, LibraryFolder } from './center-library.ts'
 import type { AttendanceParticipant } from './attendance-roster.ts'
 import type { Role } from '../roles.ts'
 import type { AdminCommand, AuditEntry, Branch, DataRequest, DataRequestKind, DemoSession, DemoTariff, LevelPolicy, NotificationPolicy, PublicCopy, SessionSummary, SharedMaterial } from './admin-model.ts'
@@ -14,15 +16,17 @@ export const studentStatuses = { active: 'Учится', paused: 'На пауз�
 export type StudentStatus = keyof typeof studentStatuses
 export type LessonStatus = 'draft' | 'scheduled' | 'completed' | 'cancelled'
 export const attendanceStatuses = {
-  present: 'Присутствовал',
+  present: 'Пришёл',
   late: 'Опоздал',
-  absent: 'Отсутствовал',
+  absent: 'Не пришёл',
+  sick: 'Болеет',
 } as const
 export type Mark = keyof typeof attendanceStatuses
 
 export function isAttendanceMark(value: string): value is Mark {
   return Object.hasOwn(attendanceStatuses, value)
 }
+export const wasPresent = (mark: Mark) => mark === 'present' || mark === 'late'
 export type Review = 'revise' | 'accepted' | 'incomplete'
 
 export interface User {
@@ -129,6 +133,9 @@ export interface Data {
   materialBookmarks?: MaterialBookmark[]
   homeworkDrafts?: HomeworkDraft[]
   attendance: Attendance[]
+  groupChecks?: GroupCheck[]
+  libraryFolders?: LibraryFolder[]
+  libraryDocuments?: LibraryDocument[]
   coins: Coin[]
   rewards: Reward[]
   announcements: Announcement[]
@@ -156,6 +163,8 @@ export type View = Omit<Data, 'sessions'> & { actor: User; lessonGroups?: Group[
 type TitleBody = { title: string; body: string }
 
 export type Command =
+  | GroupCheckCommand
+  | LibraryCommand
   | AdminCommand
   | { type: 'publish-shared'; sourceId: string; groupId: string }
   | { type: 'data-request'; kind: DataRequestKind; reason: string }
@@ -170,6 +179,7 @@ export type Command =
   | { type: 'offline-result'; homeworkId: string; studentId: string; feedback: string; result: Review; score?: number; expectedRevision: number }
   | { type: 'room'; id?: string; title: string; capacity: number }
   | { type: 'attendance'; lessonId: string; marks: { studentId: string; status: Mark }[] }
+  | { type: 'attendance-sheet'; rows: { lessonId: string; marks: { studentId: string; status: Mark; previous?: Mark }[] }[] }
   | { type: 'coin'; id: string; studentId: string; delta: number; reason: string }
   | { type: 'redeem'; id: string; studentId: string; rewardId: string; expectedPrice?: number }
   | { type: 'reward'; id?: string; title: string; price: number; active?: boolean }

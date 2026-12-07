@@ -1,3 +1,6 @@
+import { AttendanceJournal } from './AttendanceJournal'
+import { TeacherCalendar } from './TeacherCalendar'
+import { AnnouncementBoard } from './AnnouncementBoard'
 import { homeworkResults } from './homework-results'
 import { useEffect, useId, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
@@ -11,7 +14,7 @@ import { homeworkFilter, homeworkFilters, studentHomework, studentWeek } from '.
 import { RoomDirectory, ScheduleFilters } from './ManagerSchedule'
 import { MaterialResources, Practice } from './materials'
 export { Library } from './materials'
-import { attendanceStatuses, isAttendanceMark, type Lesson, type LessonStatus, type Material, type View } from './model'
+import { attendanceStatuses, type Lesson, type LessonStatus, type Material, type View } from './model'
 import { ActionForm, Empty, Panel, SelectField, TextField, formatDate, groupName, groupOptions, inputDate, lessonStatuses, localDate, submissionStatuses, upcoming, userName, valueOf, type Run } from './ui'
 import './student-learning.css'
 
@@ -35,7 +38,7 @@ export function Schedule({ data, run, history = false }: { data: View; run: Run;
   const [savedMove, setSavedMove] = useState<{ locationKey: string; id: string; status: LessonStatus }>()
   const manager = data.actor.role === 'manager'
   const filters = { group: params.get('group') ?? '', teacher: params.get('teacher') ?? '', room: params.get('room') ?? '' }
-  const show = (item: Lesson) => !manager || (
+  const show = (item: Lesson) => data.actor.role === 'student' || (
     (!filters.group || item.groupId === filters.group)
     && (!filters.teacher || effectiveTeacher(item, data.groups.find(group => group.id === item.groupId)) === filters.teacher)
     && (!filters.room || item.roomId === filters.room))
@@ -57,16 +60,23 @@ export function Schedule({ data, run, history = false }: { data: View; run: Run;
     return updated
   }
 
+  function changeFilter(key: string, value: string) {
+    const next = new URLSearchParams(params)
+    if (value) next.set(key, value)
+    else next.delete(key)
+    next.delete('lesson')
+    setParams(next, { replace: true })
+  }
+
   return <>
+    {data.actor.role !== 'student' && data.groups.length > 0 && <details className="staff-creation">
+      <summary>Добавить занятие</summary><LessonEditor key={filters.group} data={data} run={run} defaultGroup={filters.group} />
+    </details>}
+    {data.actor.role === 'teacher' && !history && <TeacherCalendar data={data} params={params}
+      lessons={data.lessons.filter(show)} setQuery={changeFilter} />}
     {visibleMove && <p className="cab-success" role="status">Сохранено. Статус занятия · {lessonStatuses[visibleMove.status]}.</p>}
     {data.actor.role === 'student' && !history && <WeekSchedule data={data} params={params} />}
-    {manager && <ScheduleFilters data={data} values={filters} change={(key, value) => {
-      const next = new URLSearchParams(params)
-      if (value) next.set(key, value)
-      else next.delete(key)
-      setParams(next, { replace: true })
-    }} />}
-    {data.actor.role !== 'student' && data.groups.length > 0 && <details className="staff-creation"><summary>Добавить занятие</summary><LessonEditor data={data} run={run} /></details>}
+    {manager && <ScheduleFilters data={data} values={filters} change={changeFilter} />}
     {!history && <Panel title="Предстоящие занятия">{upcomingLessons.length
       ? upcomingLessons.map(lesson => <LessonDetails key={lesson.id} lesson={lesson} data={data} run={editLesson} />)
       : <Empty>Предстоящих занятий пока нет.</Empty>}</Panel>}
@@ -103,7 +113,7 @@ function WeekSchedule({ data, params }: { data: View; params: URLSearchParams })
   </Panel>
 }
 
-function LessonEditor({ data, run, lesson }: { data: View; run: Run; lesson?: Lesson }) {
+function LessonEditor({ data, run, lesson, defaultGroup }: { data: View; run: Run; lesson?: Lesson; defaultGroup?: string }) {
   const manager = data.actor.role === 'manager'
   const options = Object.entries(lessonStatuses).filter(([status]) => status !== 'draft' || !lesson || lesson.status === 'draft')
   return <ActionForm run={run} button={lesson ? 'Сохранить занятие' : 'Создать занятие'} clear={!lesson}
@@ -114,7 +124,7 @@ function LessonEditor({ data, run, lesson }: { data: View; run: Run; lesson?: Le
       durationMinutes: Number(valueOf(form, 'duration')),
       roomId: manager ? valueOf(form, 'room') || null : undefined,
       substituteId: manager ? valueOf(form, 'substitute') || null : undefined })}>
-    {!lesson && <SelectField name="group" label="Группа" options={groupOptions(data)} />}
+    {!lesson && <SelectField name="group" label="Группа" options={groupOptions(data)} initial={data.groups.find(group => group.id === defaultGroup)?.id} />}
     <TextField name="title" label="Тема занятия" initial={lesson?.title} />
     <TextField name="starts" label="Дата и время (Казахстан)" type="datetime-local" initial={lesson ? localDate(lesson.startsAt) : undefined} />
     <TextField name="duration" label="Длительность (минуты)" type="number" initial={lessonDuration(lesson)} />
@@ -234,15 +244,17 @@ function StaffHomework({ data, run }: { data: View; run: Run }) {
   const template = data.homework.find(item => item.id === params.get('template') && item.authorId === data.actor.id)
   const taskId = params.get('task') ?? data.submissions.find(item => item.id === params.get('answer'))?.homeworkId ?? null
   useOpenRow('homework-', taskId)
-  const assignmentKey = template?.id ?? 'new'
+  const groupId = data.groups.find(group => group.id === params.get('group'))?.id
+  const assignments = data.homework.filter(task => !groupId || task.groupId === groupId)
+  const assignmentKey = template?.id ?? groupId ?? 'new'
   useOpenRow('homework-form-', params.get('new'), assignmentKey)
   return <>
     {data.groups.length > 0 && <details id="homework-form-1" className="staff-creation"><summary>Назначить домашнее задание</summary>
-      <HomeworkEditor key={assignmentKey} data={data} run={run} template={template} />
+      <HomeworkEditor key={assignmentKey} data={data} run={run} template={template} defaultGroup={groupId} />
     </details>}
     <Panel title="Назначенные задания">
       {deletedTitle && <p className="cab-success" role="status">Задание «{deletedTitle}» удалено.</p>}
-      {data.homework.length ? data.homework.map(task => <details className="cab-item" key={task.id} id={'homework-' + task.id}>
+      {assignments.length ? assignments.map(task => <details className="cab-item" key={task.id} id={'homework-' + task.id}>
         <summary><strong>{task.title}</strong><span>До {formatDate(task.dueAt)} · {groupName(data, task.groupId)}</span></summary>
         <div className="cab-detail">
           <HomeworkContent task={task} data={data} />
@@ -266,21 +278,18 @@ function StaffHomework({ data, run }: { data: View; run: Run }) {
   </>
 }
 
-function HomeworkEditor({ data, run, task, template }: { data: View; run: Run; task?: View['homework'][number]; template?: View['homework'][number] }) {
+function HomeworkEditor({ data, run, task, template, defaultGroup }: { data: View; run: Run; task?: View['homework'][number]; template?: View['homework'][number]; defaultGroup?: string }) {
   const [savedRevision, setSavedRevision] = useState<number>()
   const revision = task?.revision ?? 1
   const initial = task ?? template
-  const [group, setGroup] = useState(initial?.groupId ?? data.groups[0]?.id ?? '')
-  const materials = data.materials.filter(item => item.groupId === group && (!item.lessonId
-    || data.lessons.some(lesson => lesson.id === item.lessonId && lesson.status !== 'cancelled' && lesson.status !== 'draft')
-    || task?.materialIds?.includes(item.id)))
+  const [group, setGroup] = useState(initial?.groupId ?? defaultGroup ?? data.groups[0]?.id ?? '')
   return <>
     {task && savedRevision === revision && <p className="cab-success" role="status">Задание обновлено.</p>}
     <ActionForm key={revision} run={run} clear={!task} onSaved={() => { if (task) setSavedRevision(revision + 1) }}
       button={task ? 'Сохранить задание' : 'Назначить задание'}
     command={form => ({
       type: 'homework', groupId: group, id: task?.id, expectedRevision: task ? task.revision ?? 1 : undefined,
-      studentId: valueOf(form, 'recipient') || undefined, materialIds: form.getAll('materials').map(String),
+      studentId: valueOf(form, 'recipient') || undefined,
       title: valueOf(form, 'title'), body: valueOf(form, 'body'),
       dueAt: inputDate(valueOf(form, 'due')), lessonId: valueOf(form, 'lesson') || undefined,
     })}>
@@ -295,11 +304,6 @@ function HomeworkEditor({ data, run, task, template }: { data: View; run: Run; t
     <TextField name="body" label="Инструкции" initial={initial?.body} multiline />
     <TextField name="due" label="Срок выполнения (Казахстан)" type="datetime-local" initial={task && localDate(task.dueAt)} />
     <LessonSelect data={data} groupId={group} initial={task?.lessonId} />
-    {materials.length > 0 && <fieldset className="quiz-question director-checks" key={group}><legend>Учебные материалы</legend>
-      {materials.map(item => <label key={item.id}>
-        <input type="checkbox" name="materials" value={item.id} defaultChecked={initial?.materialIds?.includes(item.id)} /> {item.title}
-      </label>)}
-    </fieldset>}
   </ActionForm></>
 }
 
@@ -307,10 +311,11 @@ export function AttendancePage({ data, run }: { data: View; run: Run }) {
   const [params, setParams] = useSearchParams()
   const groupFilterId = useId()
   const manager = data.actor.role === 'manager'
+  if (!manager) return <AttendanceJournal data={data} run={run} />
   const group = params.get('group') ?? ''
   const lessons = data.lessons
     .filter(item => (item.status === 'completed' || item.status === 'scheduled')
-      && (manager ? !group || item.groupId === group : data.groups.some(candidate => candidate.id === item.groupId)))
+      && (!group || item.groupId === group))
     .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
 
   const today = localDay()
@@ -332,23 +337,10 @@ export function AttendancePage({ data, run }: { data: View; run: Run }) {
         </select>
       </div>
     </div>}
-    {lessons.length ? lessons.map(lesson => {
-      const members = data.attendanceRosters?.[lesson.id] ?? []
-      return <details className="cab-item" key={lesson.id}>
-        <summary><strong>{lesson.title}</strong> <span>{formatDate(lesson.startsAt)} · {groupName(data, lesson.groupId)}</span></summary>
-        <div className="cab-detail">
-          {manager ? <AttendanceSummary data={data} lesson={lesson} /> : members.length ? <ActionForm run={run} button="Сохранить посещаемость"
-            command={form => ({ type: 'attendance', lessonId: lesson.id, marks: members.flatMap(({ id }) => {
-              const status = valueOf(form, id)
-              return isAttendanceMark(status) ? [{ studentId: id, status }] : []
-            }) })}>
-            {members.map(({ id, name }) => <SelectField key={id} name={id} label={name} optional="Без изменений"
-              initial={data.attendance.find(mark => mark.lessonId === lesson.id && mark.studentId === id)?.status}
-              options={Object.entries(attendanceStatuses)} />)}
-          </ActionForm> : <Empty>В группе пока нет учеников.</Empty>}
-        </div>
-      </details>
-    }) : <Empty>Опубликованных занятий пока нет.</Empty>}
+    {lessons.length ? lessons.map(lesson => <details className="cab-item" key={lesson.id}>
+      <summary><strong>{lesson.title}</strong> <span>{formatDate(lesson.startsAt)} · {groupName(data, lesson.groupId)}</span></summary>
+      <div className="cab-detail"><AttendanceSummary data={data} lesson={lesson} /></div>
+    </details>) : <Empty>Опубликованных занятий пока нет.</Empty>}
     </Panel>
   </>
 }
@@ -392,14 +384,7 @@ export function Announcements({ data, run }: { data: View; run: Run }) {
         <TextField name="body" label="Текст объявления" multiline />
       </ActionForm>
     </details>}
-    <Panel title={manager ? 'Объявления филиала' : 'Объявления'}>
-      {data.announcements.length ? data.announcements.map(item => <article className="cab-record" key={item.id}>
-        <h3>{item.title}</h3><p className="cab-text">{item.body}</p>
-        <p className="cab-muted">{formatDate(item.createdAt)} · {item.organisation ? 'Все филиалы' : item.groupId ? groupName(data, item.groupId) : item.groupIds
-          ? data.groups.filter(group => item.groupIds?.includes(group.id)).map(group => group.title).join(', ') : 'Весь филиал'}</p>
-        {item.lessonId && <Link className="text-link" to={'/cabinet/' + data.actor.role + '/schedule?lesson=' + encodeURIComponent(item.lessonId)}>Открыть занятие</Link>}
-      </article>) : <Empty>Объявлений пока нет.</Empty>}
-    </Panel>
+    <AnnouncementBoard data={data} title={manager ? 'Объявления филиала' : 'Объявления'} />
   </>
 }
 

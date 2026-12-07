@@ -1,3 +1,4 @@
+import { wasPresent } from './model.ts'
 import { homeworkResults } from './homework-results.ts'
 import { localDay, shiftDay } from './billing.ts'
 import type { View } from './model.ts'
@@ -13,7 +14,7 @@ export function repeatedAbsences(data: View, from: string, to: string, groupId =
   const totals = new Map<string, { studentId: string; count: number; latest: string }>()
   for (const mark of data.attendance) {
     const lesson = lessons.get(mark.lessonId)
-    if (mark.status !== 'absent' || !lesson || !students.has(mark.studentId)) continue
+    if (wasPresent(mark.status) || !lesson || !students.has(mark.studentId)) continue
     const previous = totals.get(mark.studentId)
     const latest = previous && previous.latest > lesson.startsAt ? previous.latest : lesson.startsAt
     totals.set(mark.studentId, { studentId: mark.studentId, count: (previous?.count ?? 0) + 1, latest })
@@ -34,8 +35,8 @@ export function branchReport(data: View, from: string, to: string) {
   const groups = data.groups.map(group => {
     const groupMarks = marks.filter(mark => lessonMap.get(mark.lessonId)?.groupId === group.id)
     const work = accepted.filter(answer => taskGroup.get(answer.homeworkId) === group.id)
-    return { id: group.id, title: group.title, attended: groupMarks.filter(mark => mark.status !== 'absent').length,
-      marks: groupMarks.length, accepted: work.length, average: average(work.flatMap(answer => answer.score === undefined ? [] : [answer.score])),
+    return { id: group.id, title: group.title, attended: groupMarks.filter(mark => wasPresent(mark.status)).length,
+      marks: groupMarks.filter(mark => mark.status !== 'sick').length, accepted: work.length, average: average(work.flatMap(answer => answer.score === undefined ? [] : [answer.score])),
       students: new Set(data.enrollments.filter(entry => entry.groupId === group.id && !entry.endedAt).map(entry => entry.studentId)).size,
       completed: lessons.filter(lesson => lesson.groupId === group.id && lesson.status === 'completed').length,
       materials: data.materials.filter(item => item.groupId === group.id && inRange(item.publishedAt)).length }
@@ -53,7 +54,7 @@ export function branchReport(data: View, from: string, to: string) {
     lessons: lessons.length,
     completedLessons: lessons.filter(lesson => lesson.status === 'completed').length,
     cancelledLessons: lessons.filter(lesson => lesson.status === 'cancelled').length,
-    attended: marks.filter(mark => mark.status !== 'absent').length, marks: marks.length,
+    attended: marks.filter(mark => wasPresent(mark.status)).length, marks: marks.filter(mark => mark.status !== 'sick').length,
     accepted: accepted.length,
     paymentTotal: (data.payments ?? []).filter(item => between(item.receivedOn, from, to)).reduce((total, item) => total + item.amount, 0),
     newLeads: (data.leads ?? []).filter(lead => inRange(lead.createdAt)).length,

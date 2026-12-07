@@ -1,3 +1,4 @@
+import { CenterFiles } from './CenterFiles'
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
 import { StudentDataRequests } from './DirectorData'
@@ -110,7 +111,10 @@ function CabinetContent({ section, data, run }: { section: string; data: View; r
   switch (section) {
     case 'schedule': return <Schedule data={data} run={run} />
     case 'lessons': return <Schedule data={data} run={run} history />
-    case 'shared': return <SharedLibrary data={data} run={run} />
+    case 'shared': return <>
+      <CenterFiles data={data} run={run} />
+      {data.actor.role === 'teacher' && <SharedLibrary data={data} run={run} />}
+    </>
     case 'library': return <Library data={data} run={run} />
     case 'homework': return <HomeworkPage data={data} run={run} />
     case 'attendance': return <AttendancePage data={data} run={run} />

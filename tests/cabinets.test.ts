@@ -42,8 +42,9 @@ test('teacher assigns, edits, records and removes homework across role views', a
   assert.ok(!(await store.read('student', other.token)).homework.some(item => item.id === task.id))
   assert.deepEqual((await store.read('student')).homework.find(item => item.id === task.id)?.materialIds, ['guide-2'])
 
-  const edit = { ...create, id: task.id, expectedRevision: 1, title: 'Новая тема', materialIds: ['guide-2'] }
-  await store.run('teacher', edit)
+  const edit = { ...create, id: task.id, expectedRevision: 1, title: 'Новая тема', materialIds: undefined }
+  const edited = await store.run('teacher', edit)
+  assert.deepEqual(edited.homework.find(item => item.id === task.id)?.materialIds, ['guide-2'])
   await assert.rejects(store.run('teacher', edit), /обновилось/)
   const result = { type: 'offline-result', homeworkId: task.id, studentId: 'ayan', feedback: '', score: 0,
     result: 'incomplete', expectedRevision: 0 } as const

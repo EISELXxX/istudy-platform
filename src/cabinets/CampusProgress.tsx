@@ -1,3 +1,6 @@
+import { checkStatuses } from './group-checks'
+import { dayLabel } from './billing'
+import { wasPresent } from './model'
 import { homeworkResults } from './homework-results'
 import { Link } from 'react-router'
 import { Status } from './HomeworkReview'
@@ -27,8 +30,8 @@ export function CampusProgress({ data }: { data: View }) {
     .sort((a, b) => (b.reviewedAt ?? b.updatedAt).localeCompare(a.reviewedAt ?? a.updatedAt))
   return <div className="progress-page">
     <div className="progress-band">
-      <Metric label="Посещаемость" value={marks.filter(item => item.status !== 'absent').length}
-        total={marks.length} detail="Посещено из отмеченных занятий" to="/cabinet/student/lessons" />
+      <Metric label="Посещаемость" value={marks.filter(item => wasPresent(item.status)).length}
+        total={marks.filter(mark => mark.status !== 'sick').length} detail="Посещено из отмеченных занятий" to="/cabinet/student/lessons" />
       <Metric label="Домашние работы" value={reviewed.filter(item => item.status === 'accepted').length}
         total={data.homework.length} detail="Выполнено из назначенных заданий" to="/cabinet/student/homework" />
       <Metric label="Практика" value={data.attempts.filter(item => item.correct).length} total={data.attempts.length}
@@ -49,6 +52,13 @@ export function CampusProgress({ data }: { data: View }) {
         </li>
       })}</ul> : <p>Здесь появятся результаты и замечания к проверенным работам.</p>}
     </section>
+    {!!data.groupChecks?.length && <section className="progress-log"><h2>Зачёты</h2>
+      <ul className="org-lines">{data.groupChecks.map(check => {
+        const result = check.results.find(item => item.studentId === data.actor.id)
+        return <li key={check.id}><div><strong>{check.title}</strong><small>{dayLabel(check.date)}</small></div>
+          <span>{result ? checkStatuses[result.status] : 'Без отметки'}</span></li>
+      })}</ul>
+    </section>}
     <section className="progress-log"><h2>История посещаемости</h2>
       {marks.length ? <ul>{marks.map(mark => {
         const lesson = lessons.get(mark.lessonId)

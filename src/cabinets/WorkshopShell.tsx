@@ -6,9 +6,9 @@ import type { View } from './model'
 import { WorkshopIcon } from './WorkshopIcon'
 
 const menus = {
-  student: [['', 'Сегодня'], ['homework', 'Задания'], ['library', 'Материалы'], ['schedule', 'Расписание'], ['lessons', 'Мои уроки'], ['progress', 'Мой прогресс'], ['coins', 'iCoins'], ['announcements', 'Объявления'], ['profile', 'Профиль']],
+  student: [['', 'Сегодня'], ['homework', 'Задания'], ['library', 'Материалы'], ['shared', 'Библиотека центра'], ['schedule', 'Расписание'], ['lessons', 'Мои уроки'], ['progress', 'Мой прогресс'], ['coins', 'iCoins'], ['announcements', 'Объявления'], ['profile', 'Профиль']],
   teacher: [['', 'Обзор'], ['groups', 'Мои группы'], ['schedule', 'Управление уроками'], ['library', 'Учебные материалы'], ['shared', 'Библиотека центра'], ['homework', 'Домашние задания'], ['attendance', 'Посещаемость'], ['coins', 'iCoins'], ['announcements', 'Объявления']],
-  manager: [['', 'Обзор'], ['students', 'Ученики'], ['teachers', 'Преподаватели'], ['groups', 'Группы'], ['schedule', 'Расписание'], ['leads', 'Заявки'], ['billing', 'Оплата'], ['coins', 'iCoins'], ['branches', 'Филиалы'], ['attendance', 'Посещаемость'], ['announcements', 'Объявления'], ['analytics', 'Аналитика']],
+  manager: [['', 'Обзор'], ['students', 'Ученики'], ['teachers', 'Преподаватели'], ['groups', 'Группы'], ['shared', 'Библиотека центра'], ['schedule', 'Расписание'], ['leads', 'Заявки'], ['billing', 'Оплата'], ['coins', 'iCoins'], ['branches', 'Филиалы'], ['attendance', 'Посещаемость'], ['announcements', 'Объявления'], ['analytics', 'Аналитика']],
   admin: [['', 'Обзор'], ['branches', 'Филиалы'], ['accounts', 'Профили и доступ'], ['settings', 'Настройки центра'], ['analytics', 'Отчёты сети'], ['journal', 'Журнал действий'], ['data', 'Данные и копии']],
 } as const
 

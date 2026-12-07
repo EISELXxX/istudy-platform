@@ -1,3 +1,4 @@
+import { wasPresent } from './model'
 import { homeworkResults } from './homework-results'
 import { Link } from 'react-router'
 import { groupStudents, isHomeworkRecipient } from './access'
@@ -15,7 +16,7 @@ export function TeacherGroupTools({ data, run, groupId }: { data: View; run: Run
   const lessons = new Set(data.lessons.filter(item => item.groupId === group.id && item.status !== 'cancelled').map(item => item.id))
   const tasks = data.homework.filter(item => item.groupId === group.id)
   const ids = new Set(tasks.map(item => item.id))
-  return <>{back}
+  return <>
     <Panel title={'Учебная программа · ' + group.title}>
       {program.length ? program.map(topic => <details key={topic.id} className="cab-item">
         <summary><strong>{topic.title}</strong><span>{topics[topic.status]}</span></summary>
@@ -34,7 +35,7 @@ export function TeacherGroupTools({ data, run, groupId }: { data: View; run: Run
           const assigned = tasks.filter(task => isHomeworkRecipient(task, student.id)).length
           return <tr key={student.id}>
             <th scope="row"><Link className="org-link" to={'?student=' + encodeURIComponent(student.id)}>{student.name}</Link></th>
-            <td><span className="org-mobile-label">Посещено · </span>{marks.length ? marks.filter(mark => mark.status !== 'absent').length + ' / ' + marks.length : 'Нет отметок'}</td>
+            <td><span className="org-mobile-label">Посещено · </span>{marks.some(mark => mark.status !== 'sick') ? marks.filter(mark => wasPresent(mark.status)).length + ' / ' + marks.filter(mark => mark.status !== 'sick').length : 'Нет отметок'}</td>
             <td><span className="org-mobile-label">Принято · </span>{accepted.length} / {assigned}</td>
             <td><span className="org-mobile-label">Средний балл · </span>{scores.length ? Math.round(scores.reduce((total, score) => total + score, 0) / scores.length) + ' из 100' : 'Нет оценок'}</td>
           </tr>
