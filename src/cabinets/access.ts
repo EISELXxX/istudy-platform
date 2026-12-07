@@ -1,4 +1,5 @@
 import type { Role } from '../roles.ts'
+import { attendanceRoster } from './attendance-roster.ts'
 import { DemoSessionError } from './demo-sessions.ts'
 import { demoActors, type Data, type Group, type Homework, type Lesson, type User, type View } from './model.ts'
 
@@ -46,7 +47,7 @@ export function walletBalance(data: Pick<Data, 'coins'>, studentId: string) {
 export function projectView(data: Data, role: Role, token?: string): View {
   const actor = actorFor(data, role, token)
   if (actor.role === 'admin') {
-    const { sessions, teacherNotes, ...visible } = data
+    const { sessions, teacherNotes, materialBookmarks, homeworkDrafts, ...visible } = data
     return {
       ...visible, actor, teacherNotes: [],
       sessions: (sessions ?? []).filter(item => Date.parse(item.expiresAt) > Date.now()).map(({ token: secret, ...item }) => item),
@@ -89,6 +90,13 @@ export function projectView(data: Data, role: Role, token?: string): View {
   const billingIds = new Set(billingPeriods.map(period => period.id))
   return {
     actor, groups, enrollments, lessonGroups, materials,
+    attendanceRosters: actor.role === 'teacher' ? Object.fromEntries(lessons
+      .filter(lesson => lessonIds.has(lesson.id) && (lesson.status === 'completed' || lesson.status === 'scheduled'))
+      .map(lesson => [lesson.id, attendanceRoster(data, lesson)])) : undefined,
+    materialBookmarks: actor.role === 'student' ? (data.materialBookmarks ?? [])
+      .filter(item => item.studentId === actor.id && materialIds.has(item.materialId)) : undefined,
+    homeworkDrafts: actor.role === 'student' ? (data.homeworkDrafts ?? [])
+      .filter(item => item.studentId === actor.id && homeworkIds.has(item.homeworkId)) : undefined,
     dataRequests: actor.role === 'student' ? data.dataRequests?.filter(item => item.studentId === actor.id) : undefined,
     leads: actor.role === 'manager' ? (data.leads ?? []).filter(lead => lead.branchId === actor.branchId) : [],
     billingPeriods,

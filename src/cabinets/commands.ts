@@ -1,3 +1,4 @@
+import { attendanceRoster } from './attendance-roster.ts'
 import type { Role } from '../roles.ts'
 import { requestStudentData } from './privacy.ts'
 import { executeAdmin } from './admin-commands.ts'
@@ -44,6 +45,11 @@ function saveAttempt(data: Data, homeworkId: string, studentId: string, previous
     revision: (previous.revision ?? 1) + 1,
     previousAttempts: [...(previous.previousAttempts ?? []), older],
   })
+}
+
+function clearHomeworkDraft(data: Data, studentId: string, taskId: string) {
+  if (!data.homeworkDrafts?.length) return
+  data.homeworkDrafts = data.homeworkDrafts.filter(item => item.studentId !== studentId || item.homeworkId !== taskId)
 }
 
 export function execute(data: Data, role: Role, command: Command, now: string, token?: string) {
@@ -139,6 +145,31 @@ export function execute(data: Data, role: Role, command: Command, now: string, t
       log(`Назначено задание: ${title}`, group.id)
       return
     }
+    case 'material-bookmark': {
+      requireRole('student')
+      const material = needed(projectView(data, role, token).materials.find(item => item.id === command.materialId), 'Материал недоступен.')
+      const bookmarks = data.materialBookmarks ??= []
+      const own = bookmarks.findIndex(item => item.studentId === actor.id && item.materialId === material.id)
+      if (command.saved && own < 0) bookmarks.push({ studentId: actor.id, materialId: material.id, savedAt: now })
+      if (!command.saved && own >= 0) bookmarks.splice(own, 1)
+      return
+    }
+    case 'homework-draft': {
+      requireRole('student')
+      const task = needed(data.homework.find(item => item.id === command.homeworkId), 'Задание недоступно.')
+      groupFor(task.groupId)
+      if (!isHomeworkRecipient(task, actor.id)) throw new Error('Задание недоступно.')
+      if (task.mode && task.mode !== 'online') throw new Error('Черновик доступен для заданий с текстовым ответом.')
+      if (data.submissions.some(item => item.homeworkId === task.id && item.studentId === actor.id && item.status === 'accepted')) {
+        throw new Error('Ответ уже принят преподавателем.')
+      }
+      if (command.body.length > 6000) throw new Error('Черновик может содержать до 6000 символов.')
+      clearHomeworkDraft(data, actor.id, task.id)
+      if (command.body.trim()) (data.homeworkDrafts ??= []).push({
+        studentId: actor.id, homeworkId: task.id, body: command.body, updatedAt: now,
+      })
+      return
+    }
     case 'submit': {
       requireRole('student')
       const task = needed(data.homework.find(item => item.id === command.homeworkId), 'Задание недоступно.')
@@ -151,6 +182,7 @@ export function execute(data: Data, role: Role, command: Command, now: string, t
       saveAttempt(data, task.id, actor.id, previous, {
         body: clean(command.body, 'Ответ'), status: 'submitted', updatedAt: now, submittedAt: now,
       })
+      clearHomeworkDraft(data, actor.id, task.id)
       return
     }
     case 'quiz-submit': {
@@ -175,6 +207,7 @@ export function execute(data: Data, role: Role, command: Command, now: string, t
       }
       if (answer.status !== 'submitted') throw new Error('У этого ответа уже есть результат проверки.')
       Object.assign(answer, reviewValues(command.result, command.feedback, command.score, now), { reviewedBy: actor.id })
+      if (command.result === 'accepted') clearHomeworkDraft(data, answer.studentId, answer.homeworkId)
       return
     }
     case 'offline-result': {
@@ -216,7 +249,7 @@ export function execute(data: Data, role: Role, command: Command, now: string, t
       const substituteId = command.substituteId === undefined ? previous?.substituteId : command.substituteId || undefined
       if (roomId) needed(data.rooms?.find(room => room.id === roomId && room.branchId === actor.branchId), 'Аудитория недоступна.')
       if (substituteId) needed(data.users.find(user => user.id === substituteId && user.role === 'teacher'
-        && user.branchId === actor.branchId), 'Выберите преподавателя своего филиала.')
+        && user.branchId === actor.branchId && (!user.disabled || user.id === previous?.substituteId)), 'Выберите доступного преподавателя своего филиала.')
       const durationMinutes = command.durationMinutes ?? lessonDuration(previous)
       if (!Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 240) {
         throw new Error('Длительность занятия — от 15 до 240 минут.')
@@ -280,7 +313,7 @@ export function execute(data: Data, role: Role, command: Command, now: string, t
       const lesson = needed(data.lessons.find(item => item.id === command.lessonId && (item.status === 'completed' || item.status === 'scheduled')), 'Выберите опубликованное занятие.')
       groupFor(lesson.groupId)
       if (!command.marks.length) throw new Error('Сначала отметьте хотя бы одного ученика.')
-      const roster = new Set(data.enrollments.filter(item => item.groupId === lesson.groupId && !item.endedAt).map(item => item.studentId))
+      const roster = new Set(attendanceRoster(data, lesson).map(({ id }) => id))
       for (const entry of command.marks) {
         if (!roster.has(entry.studentId) || !isAttendanceMark(entry.status)) throw new Error('Ученик или отметка недоступны для этого занятия.')
         const previous = data.attendance.find(item => item.lessonId === lesson.id && item.studentId === entry.studentId)

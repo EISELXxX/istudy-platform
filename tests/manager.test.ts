@@ -122,3 +122,30 @@ test('a single manager announcement can target several eligible groups', async (
   assert.equal((await store.read('student')).announcements.filter(item => item.title === command.title).length, 1)
   await store.close()
 })
+
+test('a blocked teacher cannot be added to a new lesson as a substitute', async () => {
+  const store = createCabinetStore('blocked-substitute')
+  await store.run('admin', { type: 'admin-access', userId: 'samat', disabled: true })
+  await assert.rejects(store.run('manager', { type: 'lesson', groupId: 'evening', title: 'Новая замена',
+    startsAt: '2030-08-20T08:00:00Z', body: '', status: 'scheduled', substituteId: 'samat' }), /доступного преподавателя/i)
+  await store.close()
+})
+
+test('the lesson journal respects enrollment time and permits correction after transfer', async () => {
+  const store = createCabinetStore('historical-attendance')
+  let manager = await store.run('manager', { type: 'student', name: 'Новый демоученик', groupId: 'evening', status: 'active' })
+  const lateArrival = manager.users.find(user => user.name === 'Новый демоученик')!
+  await assert.rejects(store.run('teacher', { type: 'attendance', lessonId: 'reading', marks: [
+    { studentId: lateArrival.id, status: 'absent' },
+  ] }), /недоступны/)
+  manager = await store.run('manager', { type: 'group', title: 'Другая демогруппа', courseId: 'pre-ielts', level: 'B2', teacherId: 'samat' })
+  const second = manager.groups.find(group => group.title === 'Другая демогруппа')!
+  await store.run('manager', { type: 'student', id: 'ayan', name: 'Аян Садыков', groupId: second.id, status: 'active' })
+  const teacher = await store.run('teacher', { type: 'attendance', lessonId: 'reading', marks: [
+    { studentId: 'ayan', status: 'late' },
+  ] })
+  assert.ok(!teacher.users.some(user => user.id === 'ayan'))
+  assert.ok(teacher.attendanceRosters?.reading.some(user => user.id === 'ayan'))
+  assert.equal(teacher.attendance.find(mark => mark.lessonId === 'reading' && mark.studentId === 'ayan')?.status, 'late')
+  await store.close()
+})

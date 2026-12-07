@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router'
 import { Home } from './Home'
 import { Brand, Footer, Page } from './layout'
 import { cabinetPath, canOpenCabinet, roleContent, roleFromPath, roles, type Role } from './roles'
 import { WorkshopIcon } from './cabinets/WorkshopIcon'
-import { Workspace } from './cabinets/Workspace'
 import { cabinetStore, watchWorkspace } from './cabinets/store'
 import { demoActors } from './cabinets/model'
 import type { SessionGrant } from './cabinets/admin-model'
 
+const Workspace = lazy(() => import('./cabinets/Workspace').then(module => ({ default: module.Workspace })))
 const sessionKey = 'istudy-demo-session'
 
 function readSession(): SessionGrant | null {
@@ -158,7 +158,9 @@ function CabinetRoute({ session, leave }: { session: SessionGrant | null; leave:
   const requestedRole = roleFromPath(`/cabinet/${role}`)
   if (!requestedRole) return <NotFound />
   if (!session || !canOpenCabinet(session.role, requestedRole)) return <Navigate to="/login" replace />
-  return <Workspace key={session.id} role={requestedRole} session={session} section={section} leave={leave} />
+  return <Suspense fallback={<p className="container interior" role="status">Открываем кабинет…</p>}>
+    <Workspace key={session.id} role={requestedRole} session={session} section={section} leave={leave} />
+  </Suspense>
 }
 
 function NotFound() {

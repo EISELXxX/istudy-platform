@@ -59,6 +59,7 @@ export function exportStudentData(data: Data, requestId: string, now: string) {
     exportedAt: now, profile: student, enrollments: data.enrollments.filter(owns),
     homework: data.homework.filter(owns).map(({ quiz, ...task }) => task),
     submissions: data.submissions.filter(owns), attendance: data.attendance.filter(owns),
+    materialBookmarks: (data.materialBookmarks ?? []).filter(owns), homeworkDrafts: (data.homeworkDrafts ?? []).filter(owns),
     coins: data.coins.filter(owns), results: data.attempts.filter(owns), certificates: data.certificates?.filter(owns) ?? [],
     billingPeriods, payments: (data.payments ?? []).filter(item => periodIds.has(item.periodId)),
     feedback: data.feedback?.filter(owns) ?? [], requests: data.dataRequests?.filter(owns) ?? [],
@@ -73,6 +74,8 @@ function eraseStudent(data: Data, student: User, requestId: string) {
   data.enrollments = data.enrollments.filter(other)
   data.homework = data.homework.filter(other)
   data.submissions = data.submissions.filter(item => other(item) && !tasks.has(item.homeworkId))
+  data.materialBookmarks = data.materialBookmarks?.filter(other)
+  data.homeworkDrafts = data.homeworkDrafts?.filter(item => other(item) && !tasks.has(item.homeworkId))
   data.attendance = data.attendance.filter(other)
   data.coins = data.coins.filter(other)
   data.attempts = data.attempts.filter(other)

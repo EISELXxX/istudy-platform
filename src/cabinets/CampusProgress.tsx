@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { Status } from './HomeworkReview'
 import { attendanceStatuses, type View } from './model'
 import { formatDate } from './ui'
 import './progress.css'
@@ -20,6 +21,9 @@ export function CampusProgress({ data }: { data: View }) {
   const lessons = new Map(data.lessons.map(lesson => [lesson.id, lesson]))
   const marks = [...data.attendance].sort((a, b) =>
     (lessons.get(b.lessonId)?.startsAt ?? '').localeCompare(lessons.get(a.lessonId)?.startsAt ?? ''))
+  const tasks = new Map(data.homework.map(task => [task.id, task.title]))
+  const reviewed = data.submissions.filter(answer => answer.status !== 'submitted' && tasks.has(answer.homeworkId))
+    .sort((a, b) => (b.reviewedAt ?? b.updatedAt).localeCompare(a.reviewedAt ?? a.updatedAt))
   return <div className="progress-page">
     <div className="progress-band">
       <Metric label="Посещаемость" value={marks.filter(item => item.status !== 'absent').length}
@@ -29,6 +33,21 @@ export function CampusProgress({ data }: { data: View }) {
       <Metric label="Практика" value={data.attempts.filter(item => item.correct).length} total={data.attempts.length}
         detail="Примеров с верным последним ответом" to="/cabinet/student/library" />
     </div>
+    <section className="progress-log"><h2>Проверенные работы</h2>
+      {reviewed.length ? <ul>{reviewed.map(answer => {
+        const checkedAt = answer.reviewedAt ?? answer.updatedAt
+        return <li className="progress-review" key={answer.id}>
+          <div className="progress-review-copy">
+            <Link className="org-link" to={'/cabinet/student/homework?task=' + encodeURIComponent(answer.homeworkId)}>{tasks.get(answer.homeworkId)}</Link>
+            <time dateTime={checkedAt}>{formatDate(checkedAt)}</time>
+            {answer.feedback && <p className="cab-text">{answer.feedback}</p>}
+          </div>
+          <div className="progress-review-result"><Status status={answer.status} />
+            {answer.score !== undefined && <strong>{answer.score} из 100</strong>}
+          </div>
+        </li>
+      })}</ul> : <p>Здесь появятся результаты и замечания к проверенным работам.</p>}
+    </section>
     <section className="progress-log"><h2>История посещаемости</h2>
       {marks.length ? <ul>{marks.map(mark => {
         const lesson = lessons.get(mark.lessonId)

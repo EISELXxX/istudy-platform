@@ -164,6 +164,7 @@ const actionLabels: Record<string, string> = {
   reward: 'Изменён каталог наград', lead: 'Обновлена заявка', 'lead-enroll': 'Зачислен ученик',
   'billing-period': 'Изменён учебный период', 'billing-payment': 'Записана оплата',
   certificate: 'Выпущен демо-сертификат', feedback: 'Оставлен отзыв', 'feedback-reviewed': 'Рассмотрен отзыв',
+  'material-bookmark': 'Обновлено избранное', 'homework-draft': 'Обновлён черновик задания',
   submit: 'Сдана работа', 'quiz-submit': 'Сдан тест', attempt: 'Выполнено упражнение', 'teacher-note': 'Изменена личная заметка',
   'group-topic': 'Обновлена учебная программа', preferences: 'Изменены настройки профиля',
 }

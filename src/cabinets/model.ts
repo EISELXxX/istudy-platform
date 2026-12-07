@@ -1,3 +1,4 @@
+import type { AttendanceParticipant } from './attendance-roster.ts'
 import type { Role } from '../roles.ts'
 import type { AdminCommand, AuditEntry, Branch, DataRequest, DataRequestKind, DemoSession, DemoTariff, LevelPolicy, NotificationPolicy, PublicCopy, SessionSummary, SharedMaterial } from './admin-model.ts'
 
@@ -72,6 +73,8 @@ export interface SubmissionAttempt {
 export interface Submission extends SubmissionAttempt {
   id: string; homeworkId: string; studentId: string; revision?: number; previousAttempts?: SubmissionAttempt[]
 }
+export interface MaterialBookmark { studentId: string; materialId: string; savedAt: string }
+export interface HomeworkDraft { studentId: string; homeworkId: string; body: string; updatedAt: string }
 export interface Attendance { lessonId: string; studentId: string; status: Mark }
 export interface Coin { id: string; studentId: string; authorId: string; delta: number; reason: string; createdAt: string; rewardId?: string }
 export interface Reward { id: string; branchId: string; title: string; price: number; active?: boolean }
@@ -124,6 +127,8 @@ export interface Data {
   materials: Material[]
   homework: Homework[]
   submissions: Submission[]
+  materialBookmarks?: MaterialBookmark[]
+  homeworkDrafts?: HomeworkDraft[]
   attendance: Attendance[]
   coins: Coin[]
   rewards: Reward[]
@@ -148,7 +153,7 @@ export interface Data {
   notifications?: NotificationPolicy
 }
 
-export type View = Omit<Data, 'sessions'> & { actor: User; lessonGroups?: Group[]; sessions?: SessionSummary[] }
+export type View = Omit<Data, 'sessions'> & { actor: User; lessonGroups?: Group[]; sessions?: SessionSummary[]; attendanceRosters?: Record<string, AttendanceParticipant[]> }
 type TitleBody = { title: string; body: string }
 
 export type Command =
@@ -161,6 +166,8 @@ export type Command =
   | ({ type: 'announcement' } & ({ groupId: string; groupIds?: never; audience?: never }
     | { groupId?: never; groupIds: readonly string[]; audience?: never }
     | { groupId?: never; groupIds?: never; audience: 'branch' }) & TitleBody)
+  | { type: 'material-bookmark'; materialId: string; saved: boolean }
+  | { type: 'homework-draft'; homeworkId: string; body: string }
   | { type: 'submit'; homeworkId: string; body: string }
   | { type: 'quiz-submit'; homeworkId: string; answers: string[] }
   | { type: 'review'; submissionId: string; feedback: string; result: Review; score?: number; expectedRevision?: number }

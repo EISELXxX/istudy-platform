@@ -22,7 +22,7 @@ function materialPath(data: View, id?: string) {
 function filterParams(search: string) {
   const source = new URLSearchParams(search)
   const filters = new URLSearchParams()
-  for (const key of ['q', 'category', 'level']) {
+  for (const key of ['q', 'category', 'level', 'saved']) {
     const value = source.get(key)
     if (value) filters.set(key, value)
   }
@@ -68,8 +68,13 @@ function MaterialList({ data }: { data: View }) {
   const query = params.get('q') ?? ''
   const category = params.get('category') ?? ''
   const level = params.get('level') ?? ''
+  const student = data.actor.role === 'student'
+  const savedOnly = student && params.get('saved') === '1'
+  const saved = new Set(data.materialBookmarks?.map(item => item.materialId))
+  const hasSearch = Boolean(query || category || level)
   const visible = data.materials.filter(material =>
-    (!category || material.category === category)
+    (!savedOnly || saved.has(material.id))
+    && (!category || material.category === category)
     && (!level || data.groups.some(group => group.id === material.groupId && group.level === level))
     && [material.title, material.body, material.category, ...(material.files?.map(file => file.name) ?? [])].join(' ').toLowerCase().includes(query.trim().toLowerCase())
   ).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
@@ -86,7 +91,8 @@ function MaterialList({ data }: { data: View }) {
     if (!id) return
     const frame = requestAnimationFrame(() => {
       const row = document.getElementById('mat-row-' + id)
-      if (row && previous) window.scrollTo(0, previous.scrollY)
+      if (!row) { document.getElementById('mat-list-title')?.focus(); return }
+      if (previous) window.scrollTo(0, previous.scrollY)
       row?.focus({ preventScroll: true })
       row?.scrollIntoView({ block: 'nearest' })
     })
@@ -94,9 +100,13 @@ function MaterialList({ data }: { data: View }) {
   }, [location.state, location.key])
   return <section className="mat-page">
     <header className="mat-heading">
-      <div><h1>Библиотека</h1><p className="mat-library-group">{data.groups.length === 1 ? data.groups[0].title : isTeacher ? 'Материалы ваших групп' : 'Материалы вашей группы'}</p></div>
+      <div><h1 id="mat-list-title" tabIndex={-1}>Библиотека</h1><p className="mat-library-group">{data.groups.length === 1 ? data.groups[0].title : isTeacher ? 'Материалы ваших групп' : 'Материалы вашей группы'}</p></div>
       {isTeacher && data.groups.length > 0 && <Link className="button button-primary" to={materialPath(data) + '/new' + suffix}>Новый материал <span aria-hidden="true">＋</span></Link>}
     </header>
+    {student && <nav aria-label="Разделы библиотеки" className="cab-links mat-views">
+      <button type="button" className={'button ' + (!savedOnly ? 'button-primary' : 'button-outline')} aria-pressed={!savedOnly} onClick={() => update('saved', '')}>Все материалы</button>
+      <button type="button" className={'button ' + (savedOnly ? 'button-primary' : 'button-outline')} aria-pressed={savedOnly} onClick={() => update('saved', '1')}>Избранное</button>
+    </nav>}
     <div className="mat-browser">
       <div className="mat-filters">
         <label className="mat-search"><span>Поиск материалов</span><span className="mat-search-box">
@@ -111,7 +121,7 @@ function MaterialList({ data }: { data: View }) {
         </select></label>
       </div>
       <div className="mat-count"><p aria-live="polite">Найдено материалов <strong>{visible.length}</strong></p>
-        {suffix && <button type="button" className="mat-clear" onClick={() => setParams({}, { replace: true })}>Сбросить фильтры</button>}
+        {hasSearch && <button type="button" className="mat-clear" onClick={() => setParams(savedOnly ? { saved: '1' } : {}, { replace: true })}>Сбросить фильтры</button>}
       </div>
       {visible.length ? <ul className="mat-rows">{visible.map(material => {
         const lesson = data.lessons.find(l => l.id === material.lessonId)
@@ -123,8 +133,9 @@ function MaterialList({ data }: { data: View }) {
           </span><time dateTime={material.publishedAt}>{day.format(new Date(material.publishedAt))}</time>
           <span className="mat-arrow" aria-hidden="true">↗</span>
         </Link></li>
-      })}</ul> : <div className="mat-blank"><FileMark/><h2>{suffix ? 'Материалы не найдены' : 'Публикаций пока нет'}</h2>
-        <p>{suffix ? 'Попробуйте другую фразу или сбросьте фильтры.' : 'Здесь появятся объяснения, опубликованные для вашей группы.'}</p></div>}
+      })}</ul> : <div className="mat-blank"><FileMark/><h2>{hasSearch ? 'Материалы не найдены' : savedOnly ? 'Избранное пока пусто' : 'Публикаций пока нет'}</h2>
+        <p>{hasSearch ? 'Попробуйте другую фразу или сбросьте фильтры.' : savedOnly
+          ? 'Откройте материал и добавьте его в избранное, чтобы вернуться к нему позже.' : 'Здесь появятся объяснения, опубликованные для вашей группы.'}</p></div>}
     </div>
   </section>
 }
@@ -142,6 +153,8 @@ function ReadingPage({ data, material, run, list }: { data: View; material: Mate
       <header><p className="mat-context"><span lang="en">{material.category}</span>{group && <span> · {group.level}</span>}</p>
         <h1>{material.title}</h1>
         <p className="mat-byline">{userName(data, material.authorId)} <span>·</span> <time dateTime={material.publishedAt}>{day.format(new Date(material.publishedAt))}</time></p>
+        {data.actor.role === 'student' && <BookmarkButton materialId={material.id}
+          saved={data.materialBookmarks?.some(item => item.materialId === material.id) ?? false} run={run} />}
       </header>
       {material.body && <div className="mat-reading-body"><h2>Объяснение преподавателя</h2><div className="mat-prose">{material.body}</div></div>}
       <MaterialResources material={material} />
@@ -155,6 +168,29 @@ function ReadingPage({ data, material, run, list }: { data: View; material: Mate
       <Link className="mat-back" to={path + '/copy' + suffix}>Опубликовать копию для группы</Link>
     </div>}
   </article>
+}
+
+function BookmarkButton({ materialId, saved, run }: { materialId: string; saved: boolean; run: Run }) {
+  const [pending, setPending] = useState(false)
+  const [message, setMessage] = useState<{ text: string; error?: boolean }>()
+  async function change() {
+    setPending(true)
+    setMessage(undefined)
+    try {
+      await run({ type: 'material-bookmark', materialId, saved: !saved })
+      setMessage({ text: saved ? 'Убрано из избранного.' : 'Добавлено в избранное.' })
+    } catch (error) {
+      setMessage({ text: error instanceof Error ? error.message : 'Избранное не обновилось. Попробуйте ещё раз.', error: true })
+    } finally {
+      setPending(false)
+    }
+  }
+  return <div className="mat-bookmark">
+    <button className="button button-outline" type="button" disabled={pending} onClick={() => void change()}>
+      {saved ? 'Убрать из избранного' : 'В избранное'}
+    </button>
+    {message && <p className={message.error ? 'cab-error' : 'cab-muted'} role={message.error ? 'alert' : 'status'}>{message.text}</p>}
+  </div>
 }
 
 function Editor({ data, run, original, copying, list }: { data: View; run: Run; original?: Material; copying: boolean; list: string }) {

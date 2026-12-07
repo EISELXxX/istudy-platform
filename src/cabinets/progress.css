@@ -25,3 +25,8 @@
 @media(max-width:720px){.progress-band {grid-template-columns:1fr;}.progress-metric + .progress-metric {border-inline-start:0;border-top:1px solid var(--line);}}
 
 .progress-late {color:var(--ist-color-info);background:var(--ist-color-info-soft);}
+
+.progress-log .progress-review { align-items: flex-start; }
+.progress-review-copy { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
+.progress-review-copy p { margin: .4rem 0 0; }
+.progress-review-result { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }

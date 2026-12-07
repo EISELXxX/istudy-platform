@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router'
 import { walletBalance } from './access'
 import { type Lesson, type View } from './model'
+import { studentHomework } from './student-learning'
 import { Empty, formatDate, submissionStatuses, upcoming, userName } from './ui'
 import './today.css'
 
@@ -16,20 +17,10 @@ const monthAndDay = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'l
 const time = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone })
 const materialPath = (id: string) => `${base}/library/${encodeURIComponent(id)}?from=today`
 
+const lessonPath = (lesson?: Lesson) => base + '/schedule' + (lesson ? '?lesson=' + encodeURIComponent(lesson.id) : '')
+
 function Arrow() {
   return <span className="today-arrow" aria-hidden="true">→</span>
-}
-
-function nextHomework(data: View) {
-  const responses = new Map(data.submissions.map(answer => [answer.homeworkId, answer]))
-  const actionable = data.homework.filter(task => {
-    const response = responses.get(task.id)
-    return !response || response.status === 'revise'
-  }).sort((a, b) => {
-    const revisionFirst = Number(responses.get(b.id)?.status === 'revise') - Number(responses.get(a.id)?.status === 'revise')
-    return revisionFirst || Date.parse(a.dueAt) - Date.parse(b.dueAt)
-  })
-  return actionable[0]
 }
 
 function NextAction({ data, lesson, task }: { data: View; lesson?: Lesson; task?: View['homework'][number] }) {
@@ -49,7 +40,7 @@ function NextAction({ data, lesson, task }: { data: View; lesson?: Lesson; task?
       {overdue ? 'Срок прошёл · ' : 'Сдать до '}<time dateTime={task.dueAt}>{formatDate(task.dueAt)}</time>
     </p>}
     <div className="today-focus-actions">
-      <Link className="button button-primary today-primary" to={task ? `${base}/homework?task=${encodeURIComponent(task.id)}` : lesson ? base + '/schedule' : base + '/library'}>
+      <Link className="button button-primary today-primary" to={task ? `${base}/homework?task=${encodeURIComponent(task.id)}` : lesson ? lessonPath(lesson) : base + '/library'}>
         {task ? response && task.mode !== 'offline' ? 'Доработать ответ' : 'Открыть задание' : lesson ? 'К расписанию' : 'В библиотеку'} <Arrow />
       </Link>
       {!task && latestResponse && <Link className="today-link" to={`${base}/homework?task=${encodeURIComponent(latestResponse.homeworkId)}`}>Последняя работа · {submissionStatuses[latestResponse.status]}</Link>}
@@ -61,7 +52,7 @@ function LessonPreview({ lesson, data }: { lesson?: Lesson; data: View }) {
   const group = data.groups.find(item => item.id === lesson?.groupId)
   return <section className="today-calendar" aria-labelledby="today-lesson-title">
     <div className="today-calendar-heading"><h2 id="today-lesson-title">Ближайший урок</h2>
-      <Link to={base + '/schedule'} aria-label="Открыть расписание"><Arrow /></Link>
+      <Link to={lessonPath(lesson)} aria-label="Открыть расписание"><Arrow /></Link>
     </div>
     {lesson ? <>
       <div className="today-calendar-date">
@@ -88,9 +79,12 @@ export function Today({ data }: { data: View }) {
   }, [returnMaterial])
   const group = data.groups[0]
   const lesson = upcoming(data)[0]
-  const task = nextHomework(data)
+  const task = studentHomework(data, 'todo', null)[0]?.task
   const materials = [...data.materials].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, data.actor.overviewMaterials ?? 3)
   const announcements = data.announcements.slice(0, 3)
+  const review = data.submissions.filter(answer => answer.status !== 'submitted')
+    .sort((a, b) => (b.reviewedAt ?? b.updatedAt).localeCompare(a.reviewedAt ?? a.updatedAt))[0]
+  const reviewedTask = review && data.homework.find(item => item.id === review.homeworkId)
   return <div className="today-workbook">
     <header className="today-masthead">
       <div><h1>Сегодня</h1><p className="today-date">{dayHeading.format(new Date())}</p></div>
@@ -99,7 +93,7 @@ export function Today({ data }: { data: View }) {
     <div className="today-spread">
       <NextAction data={data} lesson={lesson} task={task} />
       {!task && lesson ? <section className="today-calendar" aria-labelledby="today-plan-title">
-        <div className="today-calendar-heading"><h2 id="today-plan-title">Расписание</h2><Link to={base + '/schedule'} aria-label="Открыть расписание"><Arrow /></Link></div>
+        <div className="today-calendar-heading"><h2 id="today-plan-title">Расписание</h2><Link to={lessonPath(lesson)} aria-label="Открыть расписание"><Arrow /></Link></div>
         <p className="today-calendar-slot">{dayHeading.format(new Date(lesson.startsAt))}</p>
         <time className="today-calendar-number" dateTime={lesson.startsAt}>{time.format(new Date(lesson.startsAt))}</time>
         {group && <p className="today-calendar-context">{group.title}</p>}
@@ -123,6 +117,12 @@ export function Today({ data }: { data: View }) {
         </ul> : <Empty>В вашей группе пока нет публикаций.</Empty>}
       </section>
       <aside className="today-side-notes" aria-label="Новости и баланс">
+        {task && review && reviewedTask && task.id !== reviewedTask.id && <section className="today-news">
+          <div className="today-section-head"><h2>Последняя проверка</h2></div>
+          <article><h3><Link className="today-link" to={base + '/homework?task=' + encodeURIComponent(reviewedTask.id)}>{reviewedTask.title}</Link></h3>
+            <p>{submissionStatuses[review.status]}{review.score === undefined ? '' : ' · ' + review.score + ' из 100'}</p>
+          </article>
+        </section>}
         <section className="today-news"><div className="today-section-head">
           <h2>Объявления</h2><Link to={base + '/announcements'} aria-label="Все объявления"><Arrow /></Link>
         </div>
