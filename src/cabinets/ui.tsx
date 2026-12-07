@@ -1,20 +1,21 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Command, View } from './model'
 
-export type Run = (command: Command) => Promise<void>
+export type Run = (command: Command) => Promise<View>
 export type Option = readonly [value: string, label: string]
 const dateFormat = new Intl.DateTimeFormat('ru-KZ', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Almaty' })
 const appClock = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Almaty' })
 export const formatDate = (value: string) => dateFormat.format(new Date(value))
 export const localDate = (value: string) => appClock.format(new Date(value)).replace(' ', 'T')
 export const inputDate = (value: string) => `${value}:00+05:00`
-export const groupName = (data: View, id: string) => data.groups.find(group => group.id === id)?.title ?? 'Учебная группа'
+export const groupName = (data: View, id: string) => (data.groups.find(group => group.id === id)
+  ?? data.lessonGroups?.find(group => group.id === id))?.title ?? 'Учебная группа'
 export const userName = (data: View, id: string) => data.users.find(user => user.id === id)?.name ?? 'Демопрофиль'
 export const groupOptions = (data: View): Option[] => data.groups.map(group => [group.id, group.title])
 export const valueOf = (data: FormData, key: string) => String(data.get(key) ?? '')
 export const upcoming = (data: View) => data.lessons.filter(lesson => lesson.status === 'scheduled' && Date.parse(lesson.startsAt) >= Date.now()).sort((a, b) => a.startsAt.localeCompare(b.startsAt))
 export const lessonStatuses = { draft: 'Черновик', scheduled: 'Запланировано', completed: 'Завершено', cancelled: 'Отменено' } as const
-export const submissionStatuses = { submitted: 'На проверке', revise: 'Нужна доработка', accepted: 'Принято' } as const
+export const submissionStatuses = { submitted: 'Задано', revise: 'Требуется доработка', accepted: 'Выполнено', incomplete: 'Не выполнено' } as const
 
 export function Panel({ title, children }: { title: string; children: ReactNode }) {
   return <section className="cab-panel"><h2>{title}</h2>{children}</section>
@@ -25,7 +26,7 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 export function TextField({ name, label, initial, multiline = false, required = true, type = 'text' }: {
-  name: string; label: string; initial?: string | number; multiline?: boolean; required?: boolean; type?: 'text' | 'datetime-local' | 'number'
+  name: string; label: string; initial?: string | number; multiline?: boolean; required?: boolean; type?: 'text' | 'date' | 'datetime-local' | 'number'
 }) {
   const id = useId()
   return <div className="cab-field">
@@ -48,8 +49,8 @@ export function SelectField({ name, label, options, initial, optional, disabled 
   </div>
 }
 
-export function ActionForm({ children, button, run, command, clear = false }: {
-  children: ReactNode; button: string; run: Run; command: (data: FormData, requestId: string, submitter: HTMLButtonElement | null) => Command; clear?: boolean
+export function ActionForm({ children, button, run, command, clear = false, onSaved }: {
+  children: ReactNode; button: string; run: Run; command: (data: FormData, requestId: string, submitter: HTMLButtonElement | null) => Command; clear?: boolean; onSaved?: () => void
 }) {
   const id = useId()
   const locked = useRef(false)
@@ -70,6 +71,7 @@ export function ActionForm({ children, button, run, command, clear = false }: {
       await run(command(new FormData(form), requestId.current, submitter))
       requestId.current = ''
       if (clear) form.reset()
+      onSaved?.()
       setStatus({ message: 'Сохранено.' })
     } catch (error) {
       setStatus({ message: error instanceof Error ? error.message : 'Запись не сохранена. Попробуйте ещё раз.', error: true })

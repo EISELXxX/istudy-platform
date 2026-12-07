@@ -1,0 +1,36 @@
+.student-week-nav {
+  display: grid;
+  grid-template-columns: 44px minmax(0, max-content) 44px;
+  justify-content: start;
+  gap: .45rem;
+}
+
+.student-week-nav .button {
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding-inline: .55rem;
+  justify-content: center;
+  text-align: center;
+}
+
+.student-answer-draft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem .8rem;
+}
+
+.student-week-list > li {
+  flex-wrap: wrap;
+  gap: .25rem .8rem;
+}
+
+.student-task-filter {
+  max-width: 16rem;
+  margin-bottom: .8rem;
+}
+
+.cab-item summary .student-task-overdue {
+  color: var(--ist-color-warning);
+  font-weight: 700;
+}
