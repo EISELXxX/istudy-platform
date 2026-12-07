@@ -163,3 +163,9 @@
   .campus-role-icon {width:2.7rem;}
   .campus-role-info small {font-size:.9rem;}
 }
+
+.login-actions { display: grid; gap: .9rem; min-width: 0; }
+.campus-role-icon.role-admin { color: var(--ist-color-brand); background: var(--ist-color-nav-active); }
+.campus-role-list button:disabled { cursor: default; opacity: .6; }
+.login-profiles > summary { color: var(--ist-color-brand); cursor: pointer; padding: .65rem .35rem; font-weight: 700; }
+.login-profiles form { padding: .7rem .35rem; }

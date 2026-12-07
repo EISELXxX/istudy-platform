@@ -12,6 +12,7 @@ const paths: Record<string, string> = {
   groups: 'M13 8a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M3 20v-2a7 5 0 0 1 14 0v2 M16 5a3 3 0 0 1 0 6 M18 14q4 1 3 6',
   lessons: 'M12 6Q7 3 3 4v15q5-1 9 2 4-3 9-2V4q-5-1-9 2v15',
   attendance: 'M8 5H4v16h16V5h-4 M8 3h8v5H8z M8 14l3 3 5-6',
+  shield: 'M12 22s7-3 7-10V6l-7-3-7 3v6c0 7 7 10 7 10Zm-3-10 2 2 4-4',
   branches: 'M4 21V7l10-4v18 M14 10h6v11 M2 21h20 M8 9h2 M8 13h2 M8 17h2',
   menu: 'M4 6h16 M4 12h16 M4 18h16',
   more: 'M4 12h2 M11 12h2 M18 12h2',

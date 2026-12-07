@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
+import { StudentDataRequests } from './DirectorData'
+import { SharedLibrary } from './DirectorSettings'
+import { DirectorWorkspace } from './DirectorWorkspace'
+import type { SessionGrant } from './admin-model'
+import { DemoSessionError } from './demo-sessions'
 import { WorkshopShell, sectionLabel } from './WorkshopShell'
 import { CertificatePreview, StudentCertificates } from './Certificates'
 import { CampusProgress } from './CampusProgress'
@@ -12,7 +17,7 @@ import { ManagerAnalytics, StudentFeedback } from './ManagerReports'
 import { BillingDesk, StudentBilling } from './BillingDesk'
 import { studentStatuses, type Command, type View } from './model'
 import { CoinsPage, GroupsPage, StudentsPage, TeachersPage } from './organisation'
-import { cabinetStore } from './store'
+import { cabinetStore, watchWorkspace } from './store'
 import { ActionForm, Empty, Panel, SelectField, userName, valueOf, type Run } from './ui'
 import './workspace.css'
 import './workshop.css'
@@ -21,13 +26,11 @@ function url(role: Role, section = '') {
   return cabinetPath(role) + (section ? `/${section}` : '')
 }
 
-export function Workspace({ role, section, leave }: { role: Role; section: string; leave: () => void }) {
+export function Workspace({ role, session, section, leave }: { role: Role; session: SessionGrant; section: string; leave: (message?: string) => void }) {
   const [data, setData] = useState<View>()
   const [error, setError] = useState('')
   const [refreshCount, setRefreshCount] = useState(0)
-  const [resetCount, setResetCount] = useState(0)
   const [resetting, setResetting] = useState(false)
-  const [notice, setNotice] = useState('')
   const readVersion = useRef(0)
   const live = useRef(false)
   const activeSection = section.startsWith('library/') ? 'library' : section
@@ -37,26 +40,33 @@ export function Workspace({ role, section, leave }: { role: Role; section: strin
     live.current = true
     function refresh() {
       const version = ++readVersion.current
-      void cabinetStore.read(role).then(view => {
+      void cabinetStore.read(role, session.token).then(view => {
         if (live.current && version === readVersion.current) {
           setData(view)
           setError('')
         }
-      }, () => {
-        if (live.current && version === readVersion.current) setError('Не удалось открыть локальные данные. Попробуйте снова.')
+      }, failure => {
+        if (!live.current || version !== readVersion.current) return
+        if (failure instanceof DemoSessionError) leave(failure.message)
+        else setError('Не удалось открыть локальные данные. Попробуйте снова.')
       })
     }
     refresh()
     window.addEventListener('focus', refresh)
+    const unsubscribe = watchWorkspace(refresh)
     return () => {
+      unsubscribe()
       live.current = false
       readVersion.current++
       window.removeEventListener('focus', refresh)
     }
-  }, [role, refreshCount])
+  }, [role, session.token, leave, refreshCount])
 
   async function run(command: Command) {
-    const view = await cabinetStore.run(role, command)
+    const view = await cabinetStore.run(role, command, session.token).catch(failure => {
+      if (failure instanceof DemoSessionError) leave(failure.message)
+      throw failure
+    })
     if (live.current) {
       readVersion.current++
       setError('')
@@ -66,16 +76,11 @@ export function Workspace({ role, section, leave }: { role: Role; section: strin
   }
 
   async function reset() {
-    if (!window.confirm('Сбросить изменения и восстановить исходные демоданные всех трёх кабинетов?')) return
+    if (!window.confirm('Восстановить исходные данные всех филиалов? Все локальные изменения и сеансы будут удалены.')) return
     setResetting(true)
-    setNotice('')
     try {
-      const view = await cabinetStore.reset(role)
-      readVersion.current++
-      setData(view)
-      setError('')
-      setResetCount(count => count + 1)
-      setNotice('Исходные демоданные восстановлены.')
+      await cabinetStore.reset(role, session.token)
+      leave('Исходные демоданные восстановлены. Войдите снова.')
     } catch {
       setError('Не удалось сбросить данные. Попробуйте снова.')
     } finally {
@@ -86,7 +91,7 @@ export function Workspace({ role, section, leave }: { role: Role; section: strin
   if (!label) return <Navigate replace to={url(role)} />
   const ownHeading = activeSection === 'library' || !section
   const title = !section && role !== 'student' ? roleContent[role].title : label
-  return <WorkshopShell role={role} data={data} section={activeSection} title={title} leave={leave}>
+  return <WorkshopShell role={role} data={data} section={activeSection} title={title} leave={() => leave()}>
     {(!ownHeading || !data) && <h1>{title}</h1>}
     {error && <div className="cab-error" role="alert">
       <p>{error}</p>
@@ -95,16 +100,17 @@ export function Workspace({ role, section, leave }: { role: Role; section: strin
         setRefreshCount(count => count + 1)
       }}>Повторить</button>
     </div>}
-    {notice && <p role="status" className="cab-success">{notice}</p>}
-    {data ? <CabinetContent key={`${section}-${resetCount}`} section={activeSection} data={data} run={run} reset={reset} resetting={resetting} />
+    {data ? role === 'admin' ? <DirectorWorkspace key={section} section={activeSection} data={data} run={run}
+      session={session} reset={reset} resetting={resetting} /> : <CabinetContent key={section} section={activeSection} data={data} run={run} />
       : !error && <p role="status">Загружаем демоданные…</p>}
   </WorkshopShell>
 }
 
-function CabinetContent({ section, data, run, reset, resetting }: { section: string; data: View; run: Run; reset: () => void; resetting: boolean }) {
+function CabinetContent({ section, data, run }: { section: string; data: View; run: Run }) {
   switch (section) {
     case 'schedule': return <Schedule data={data} run={run} />
     case 'lessons': return <Schedule data={data} run={run} history />
+    case 'shared': return <SharedLibrary data={data} run={run} />
     case 'library': return <Library data={data} run={run} />
     case 'homework': return <HomeworkPage data={data} run={run} />
     case 'attendance': return <AttendancePage data={data} run={run} />
@@ -121,7 +127,7 @@ function CabinetContent({ section, data, run, reset, resetting }: { section: str
     case 'branches': return <Panel title="Рабочий филиал">
       <p>{data.branches[0]?.title} · демонстрационная площадка</p>
       <p>Этот профиль менеджера работает в пределах своего филиала.</p>
-      <button className="button button-outline" type="button" onClick={reset} disabled={resetting}>{resetting ? 'Сбрасываем…' : 'Сбросить демоданные'}</button>
+      {data.branches[0]?.managerId && <p>Ответственный менеджер · {userName(data, data.branches[0].managerId)}</p>}
     </Panel>
     default: return data.actor.role === 'student' ? <Today data={data} /> : <StaffHome data={data} />
   }
@@ -137,6 +143,7 @@ function StudentProfilePage({ data, run }: { data: View; run: Run }) {
     <StudentBilling data={data} />
     <StudentCertificates data={data} studentId={data.actor.id} />
     <StudentFeedback data={data} run={run} />
+    <StudentDataRequests data={data} run={run} />
     <Panel title="Настройки обзора">
       <ActionForm run={run} button="Сохранить настройку" command={form => ({
         type: 'preferences', overviewMaterials: Number(valueOf(form, 'materials')) as 3 | 7,

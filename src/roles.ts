@@ -1,4 +1,4 @@
-export const roles = ['student', 'teacher', 'manager'] as const
+export const roles = ['student', 'teacher', 'manager', 'admin'] as const
 export type Role = (typeof roles)[number]
 
 export const roleContent = {
@@ -25,6 +25,14 @@ export const roleContent = {
     description: 'Управляйте составом групп, расписанием и журналом iCoins.',
     heading: 'Учебные группы',
     detail: 'Демонстрационный филиал · Павлодар',
+  },
+  admin: {
+    label: 'Руководитель',
+    title: 'Кабинет руководителя',
+    name: 'Аида',
+    description: 'Управляйте филиалами, доступом сотрудников и общими настройками центра.',
+    heading: 'Управление центром',
+    detail: 'Все филиалы iStudy',
   },
 } satisfies Record<Role, Record<string, string>>
 

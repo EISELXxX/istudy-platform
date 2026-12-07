@@ -4,6 +4,7 @@ import { dayLabel, localDay, moneyLabel } from './billing'
 import { branchReport, retentionSummary, toCsv } from './branch-reports'
 import { feedbackCategories, type FeedbackCategory, type View } from './model'
 import { ActionForm, Empty, Panel, SelectField, TextField, formatDate, groupName, userName, valueOf, type Run } from './ui'
+import { downloadFile } from './download'
 import './manager-reports.css'
 
 export function ManagerAnalytics({ data, run }: { data: View; run: Run }) {
@@ -61,14 +62,7 @@ function BranchReportPanel({ data }: { data: View }) {
         ['Преподаватели', teacher.name, 'Минут в расписании', teacher.minutes],
         ['Преподаватели', teacher.name, 'Ручных проверок ответов', teacher.reviewed])
     }
-    const url = URL.createObjectURL(new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'istudy-report-' + from + '-' + to + '.csv'
-    document.body.append(link)
-    link.click()
-    link.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    downloadFile(toCsv(rows), 'text/csv;charset=utf-8', 'istudy-report-' + from + '-' + to + '.csv')
   }
   return <>
     <div className="manager-no-print">

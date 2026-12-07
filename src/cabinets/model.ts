@@ -1,8 +1,10 @@
 import type { Role } from '../roles.ts'
+import type { AdminCommand, AuditEntry, Branch, DataRequest, DataRequestKind, DemoSession, DemoTariff, LevelPolicy, NotificationPolicy, PublicCopy, SessionSummary, SharedMaterial } from './admin-model.ts'
 
 export const categories = ['Grammar', 'Vocabulary', 'Reading', 'Listening', 'Writing', 'Speaking', 'IELTS Strategies'] as const
-export const levels = ['A2', 'B1', 'B2', 'C1'] as const
-export const demoActors = { student: 'ayan', teacher: 'mira', manager: 'dana' } satisfies Record<Role, string>
+export const defaultGroupLevels = ['A2', 'B1', 'B2', 'C1'] as const
+export const levels = ['A1', ...defaultGroupLevels, 'C2'] as const
+export const demoActors = { student: 'ayan', teacher: 'mira', manager: 'dana', admin: 'aida' } satisfies Record<Role, string>
 export const demoCoinRules = { homeworkAward: 10, attendanceAward: 5 }
 
 export type Category = typeof categories[number]
@@ -29,6 +31,7 @@ export interface User {
   branchId: string
   status?: StudentStatus
   overviewMaterials?: 3 | 7
+  disabled?: boolean
 }
 
 export interface Group { id: string; title: string; branchId: string; courseId: string; level: Level; teacherId: string }
@@ -47,7 +50,7 @@ export interface Lesson {
   cancellationReason?: string; teacherPlan?: string; durationMinutes?: number; roomId?: string; substituteId?: string; teacherAtTime?: string
 }
 export interface MaterialFile { id: string; name: string; blob: Blob }
-export interface Material { id: string; groupId: string; authorId: string; title: string; body: string; category: Category; publishedAt: string; lessonId?: string; practice?: 'not-given'; resourceUrl?: string; files?: MaterialFile[] }
+export interface Material { id: string; groupId: string; authorId: string; title: string; body: string; category: Category; publishedAt: string; sourceId?: string; sourceRevision?: string; lessonId?: string; practice?: 'not-given'; resourceUrl?: string; files?: MaterialFile[] }
 export type HomeworkMode = 'online' | 'offline' | 'quiz'
 export interface QuizQuestion {
   kind: 'choice' | 'text'
@@ -75,9 +78,10 @@ export interface Reward { id: string; branchId: string; title: string; price: nu
 export type Announcement = {
   id: string; authorId: string; title: string; body: string; createdAt: string; lessonId?: string
 } & (
-  | { groupId: string; groupIds?: never; branchId?: never }
-  | { groupId?: never; groupIds: string[]; branchId?: never }
-  | { groupId?: never; groupIds?: never; branchId: string }
+  | { groupId: string; groupIds?: never; branchId?: never; organisation?: never }
+  | { groupId?: never; groupIds: string[]; branchId?: never; organisation?: never }
+  | { groupId?: never; groupIds?: never; branchId: string; organisation?: never }
+  | { groupId?: never; groupIds?: never; branchId?: never; organisation: true }
 )
 export interface Attempt { studentId: string; materialId: string; correct: boolean; updatedAt: string }
 export interface TeacherNote { teacherId: string; studentId: string; body: string; updatedAt: string }
@@ -87,7 +91,7 @@ export const leadStages = {
   new: 'Новая', contacted: 'Связались', trial: 'Пробный урок', ready: 'Готов к зачислению', enrolled: 'Зачислен', closed: 'Закрыта',
 } as const
 export type LeadStage = keyof typeof leadStages
-export const placementLevels = ['A1', ...levels, 'C2'] as const
+export const placementLevels = levels
 export type PlacementLevel = typeof placementLevels[number]
 export interface Lead {
   id: string; branchId: string; name: string; stage: LeadStage; note: string; createdAt: string; updatedAt: string
@@ -107,12 +111,12 @@ export interface Feedback {
   id: string; branchId: string; studentId: string; groupId?: string; category: FeedbackCategory
   rating: number; body: string; createdAt: string; reviewedAt?: string
 }
-export interface Activity { id: string; branchId: string; actorId: string; groupId?: string; text: string; createdAt: string }
+export interface Activity { id: string; branchId: string; actorId: string; groupId?: string; subjectId?: string; text: string; createdAt: string }
 
 export interface Data {
   users: User[]
-  branches: { id: string; title: string }[]
-  courses: { id: string; title: string }[]
+  branches: Branch[]
+  courses: { id: string; title: string; description?: string; standard?: string; public?: boolean }[]
   groups: Group[]
   enrollments: Enrollment[]
   lessons: Lesson[]
@@ -133,12 +137,24 @@ export interface Data {
   payments?: Payment[]
   feedback?: Feedback[]
   certificates?: Certificate[]
+  sessions?: DemoSession[]
+  audit?: AuditEntry[]
+  dataRequests?: DataRequest[]
+  sharedMaterials?: SharedMaterial[]
+  levelPolicy?: LevelPolicy
+  coinRules?: { homeworkAward: number; attendanceAward: number; guidance: string }
+  tariffs?: DemoTariff[]
+  site?: PublicCopy
+  notifications?: NotificationPolicy
 }
 
-export type View = Data & { actor: User; lessonGroups?: Group[] }
+export type View = Omit<Data, 'sessions'> & { actor: User; lessonGroups?: Group[]; sessions?: SessionSummary[] }
 type TitleBody = { title: string; body: string }
 
 export type Command =
+  | AdminCommand
+  | { type: 'publish-shared'; sourceId: string; groupId: string }
+  | { type: 'data-request'; kind: DataRequestKind; reason: string }
   | ({ type: 'lesson'; id?: string; groupId: string; startsAt: string; status: LessonStatus; cancellationReason?: string; teacherPlan?: string; durationMinutes?: number; roomId?: string | null; substituteId?: string | null } & TitleBody)
   | ({ type: 'material'; id?: string; groupId: string; category: Category; lessonId?: string; resourceUrl?: string; copyFromId?: string; addFiles?: Omit<MaterialFile, 'id'>[]; removeFiles?: string[] } & TitleBody)
   | ({ type: 'homework'; groupId: string; dueAt: string; lessonId?: string; studentId?: string; mode?: HomeworkMode; quiz?: readonly QuizQuestion[] } & TitleBody)

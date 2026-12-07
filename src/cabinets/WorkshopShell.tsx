@@ -7,15 +7,16 @@ import { WorkshopIcon } from './WorkshopIcon'
 
 const menus = {
   student: [['', 'Сегодня'], ['homework', 'Задания'], ['library', 'Материалы'], ['schedule', 'Расписание'], ['lessons', 'Мои уроки'], ['progress', 'Мой прогресс'], ['coins', 'iCoins'], ['announcements', 'Объявления'], ['profile', 'Профиль']],
-  teacher: [['', 'Обзор'], ['groups', 'Мои группы'], ['schedule', 'Управление уроками'], ['library', 'Учебные материалы'], ['homework', 'Домашние задания'], ['attendance', 'Посещаемость'], ['coins', 'iCoins'], ['announcements', 'Объявления']],
+  teacher: [['', 'Обзор'], ['groups', 'Мои группы'], ['schedule', 'Управление уроками'], ['library', 'Учебные материалы'], ['shared', 'Библиотека центра'], ['homework', 'Домашние задания'], ['attendance', 'Посещаемость'], ['coins', 'iCoins'], ['announcements', 'Объявления']],
   manager: [['', 'Обзор'], ['students', 'Ученики'], ['teachers', 'Преподаватели'], ['groups', 'Группы'], ['schedule', 'Расписание'], ['leads', 'Заявки'], ['billing', 'Оплата'], ['coins', 'iCoins'], ['branches', 'Филиалы'], ['attendance', 'Посещаемость'], ['announcements', 'Объявления'], ['analytics', 'Аналитика']],
+  admin: [['', 'Обзор'], ['branches', 'Филиалы'], ['accounts', 'Профили и доступ'], ['settings', 'Настройки центра'], ['analytics', 'Отчёты сети'], ['journal', 'Журнал действий'], ['data', 'Данные и копии']],
 } as const
 
 export function sectionLabel(role: Role, section: string) {
   return menus[role].find(([path]) => path === section)?.[1]
 }
 
-const iconNames: Record<string,string> = { '': 'today', students: 'groups', teachers: 'profile', analytics: 'progress', leads: 'homework', billing: 'coins' }
+const iconNames: Record<string,string> = { '': 'today', students: 'groups', teachers: 'profile', analytics: 'progress', leads: 'homework', billing: 'coins', accounts: 'shield', shared: 'library', settings: 'lessons', journal: 'attendance', data: 'library' }
 
 export function WorkshopShell({ role, section, data, title, leave, children }: {
   role: Role; section: string; data?: View; title: string; leave: () => void; children: ReactNode
@@ -35,7 +36,7 @@ export function WorkshopShell({ role, section, data, title, leave, children }: {
     return parts.map(([path,label]) => <NavLink key={path} end={!path} to={cabinetPath(role) + (path ? '/' + path : '')} onClick={()=>modal.current?.close()}>
       <WorkshopIcon name={iconNames[path] ?? path}/><span>{navLabel(path, label)}</span></NavLink>)
   }
-  const identityContext = role === 'student'
+  const identityContext = role === 'admin' ? 'Все филиалы' : role === 'student'
     ? data?.groups[0]?.title : data?.branches[0]?.title
   const mainLinks = menus[role].slice(0, 5)
   const otherLinks = menus[role].slice(5)

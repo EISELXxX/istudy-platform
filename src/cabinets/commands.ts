@@ -1,10 +1,12 @@
 import type { Role } from '../roles.ts'
+import { requestStudentData } from './privacy.ts'
+import { executeAdmin } from './admin-commands.ts'
 import { checkedAmount, dateOnly, localDay, periodPaid } from './billing.ts'
 import { assertScheduleSlot, lessonDuration, scheduleChange } from './schedule-policy.ts'
 import { gradeQuiz, validateQuiz } from './quiz.ts'
 import { materialAssets } from './material-assets.ts'
 import { actorFor, canSeeGroup, groupStudents, isHomeworkRecipient, projectView, walletBalance } from './access.ts'
-import { archiveReasons, categories, feedbackCategories, isAttendanceMark, leadStages, levels, placementLevels, studentStatuses, type ArchiveReason, type Command, type CourseCompletion, type Data, type Review, type StudentStatus, type Submission, type SubmissionAttempt } from './model.ts'
+import { archiveReasons, categories, feedbackCategories, isAttendanceMark, leadStages, defaultGroupLevels, placementLevels, studentStatuses, type ArchiveReason, type Command, type CourseCompletion, type Data, type Review, type StudentStatus, type Submission, type SubmissionAttempt } from './model.ts'
 
 function needed<T>(value: T | undefined, error: string): T {
   if (value === undefined) throw new Error(error)
@@ -44,14 +46,14 @@ function saveAttempt(data: Data, homeworkId: string, studentId: string, previous
   })
 }
 
-export function execute(data: Data, role: Role, command: Command, now: string) {
-  const actor = actorFor(data, role)
+export function execute(data: Data, role: Role, command: Command, now: string, token?: string) {
+  const actor = actorFor(data, role, token)
   const requireRole = (...allowed: Role[]) => {
     if (!allowed.includes(role)) throw new Error('Действие недоступно этой роли.')
   }
   const groupFor = (id: string) => needed(data.groups.find(group => group.id === id && canSeeGroup(data, actor, group)), 'Учебная группа недоступна.')
   const studentFor = (id: string) => needed(
-    projectView(data, role).users.find(user => user.id === id && user.role === 'student'),
+    projectView(data, role, token).users.find(user => user.id === id && user.role === 'student'),
     'Ученик недоступен.',
   )
   const createStudent = (name: string, status: StudentStatus) => {
@@ -66,8 +68,8 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
     }
     if (groupId && existing?.groupId !== groupId) data.enrollments.push({ studentId, groupId, startedAt: now })
   }
-  const log = (text: string, groupId?: string) => data.activity.unshift({
-    id: crypto.randomUUID(), branchId: actor.branchId, actorId: actor.id, groupId, text, createdAt: now,
+  const log = (text: string, groupId?: string, subjectId?: string) => data.activity.unshift({
+    id: crypto.randomUUID(), branchId: actor.branchId, actorId: actor.id, groupId, subjectId, text, createdAt: now,
   })
   const materialTitle = (title: string) => clean(title, 'Название', 120)
   const lessonLink = (lessonId: string | undefined, groupId: string) => {
@@ -77,6 +79,24 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
   }
 
   switch (command.type) {
+    case 'data-request':
+      requireRole('student')
+      requestStudentData(data, actor, command.kind, command.reason, now)
+      return
+
+    case 'publish-shared': {
+      requireRole('teacher')
+      const group = groupFor(command.groupId)
+      const source = needed(data.sharedMaterials?.find(item => item.id === command.sourceId), 'Материал центра недоступен.')
+      if (data.materials.some(item => item.groupId === group.id && item.sourceId === source.id && item.sourceRevision === (source.revision ?? source.updatedAt))) {
+        throw new Error('Эта версия материала уже опубликована для группы.')
+      }
+      const { id, updatedAt, revision, ...content } = source
+      data.materials.unshift({ ...content, id: crypto.randomUUID(), sourceId: id, sourceRevision: revision ?? updatedAt,
+        groupId: group.id, authorId: actor.id, publishedAt: now })
+      log('Материал центра опубликован: ' + source.title, group.id)
+      return
+    }
     case 'material': {
       requireRole('teacher')
       const group = groupFor(command.groupId)
@@ -149,7 +169,7 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
     }
     case 'review': {
       requireRole('teacher')
-      const answer = needed(projectView(data, role).submissions.find(item => item.id === command.submissionId), 'Ответ недоступен.')
+      const answer = needed(projectView(data, role, token).submissions.find(item => item.id === command.submissionId), 'Ответ недоступен.')
       if (command.expectedRevision !== undefined && command.expectedRevision !== (answer.revision ?? 1)) {
         throw new Error('Ответ обновился. Откройте текущую версию.')
       }
@@ -342,15 +362,19 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
       }
       if (existing) Object.assign(existing, { name, status: command.status })
       enroll(id, group?.id, reason, completion)
-      log(`Обновлён профиль: ${name}`, group?.id)
+      log(`Обновлён профиль: ${name}`, group?.id, id)
       return
     }
     case 'group': {
       requireRole('manager')
       const existing = command.id ? groupFor(command.id) : undefined
-      needed(data.users.find(user => user.id === command.teacherId && user.role === 'teacher' && user.branchId === actor.branchId), 'Выберите преподавателя своего филиала.')
+      needed(data.users.find(user => user.id === command.teacherId && user.role === 'teacher' && user.branchId === actor.branchId
+        && (!user.disabled || user.id === existing?.teacherId)), 'Выберите преподавателя своего филиала.')
       needed(data.courses.find(course => course.id === command.courseId), 'Выберите курс.')
-      if (!levels.includes(command.level)) throw new Error('Выберите уровень группы.')
+      const available = data.levelPolicy?.levels ?? defaultGroupLevels
+      if (!(available as readonly string[]).includes(command.level) && command.level !== existing?.level) {
+        throw new Error('Выберите доступный уровень группы.')
+      }
       const title = materialTitle(command.title)
       const id = existing?.id ?? crypto.randomUUID()
       const values = { title, courseId: command.courseId, level: command.level, teacherId: command.teacherId }
@@ -376,7 +400,7 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
     }
     case 'attempt': {
       requireRole('student')
-      const material = needed(projectView(data, role).materials.find(item => item.id === command.materialId && item.practice), 'Пример недоступен.')
+      const material = needed(projectView(data, role, token).materials.find(item => item.id === command.materialId && item.practice), 'Пример недоступен.')
       if (command.answer !== 'false' && command.answer !== 'not-given') throw new Error('Выберите один из ответов.')
       const previous = data.attempts.find(item => item.studentId === actor.id && item.materialId === material.id)
       const values = { correct: command.answer === 'not-given', updatedAt: now }
@@ -417,7 +441,7 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
       const studentId = createStudent(lead.name, 'active')
       enroll(studentId, group.id)
       Object.assign(lead, { studentId, stage: 'enrolled', enrolledAt: now, updatedAt: now })
-      log('Зачислен новый ученик: ' + lead.name, group.id)
+      log('Зачислен новый ученик: ' + lead.name, group.id, studentId)
       return
     }
     case 'billing-period': {
@@ -474,7 +498,7 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
         if (prior.studentId === actor.id && prior.rating === command.rating && prior.category === command.category && prior.body === body) return
         throw new Error('Такой номер отзыва уже использован.')
       }
-      const group = projectView(data, role).groups[0]
+      const group = projectView(data, role, token).groups[0]
       feedback.unshift({ id, branchId: actor.branchId, studentId: actor.id, groupId: group?.id,
         category: command.category, rating: command.rating, body, createdAt: now })
       return
@@ -501,6 +525,8 @@ export function execute(data: Data, role: Role, command: Command, now: string) {
       requireRole('student')
       if (command.overviewMaterials !== 3 && command.overviewMaterials !== 7) throw new Error('Выберите количество материалов для обзора.')
       actor.overviewMaterials = command.overviewMaterials
+      return
     }
+    default: executeAdmin(data, actor, command, now, token)
   }
 }

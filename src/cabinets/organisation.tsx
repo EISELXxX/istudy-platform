@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { CertificatePreview, StudentCertificates } from './Certificates'
 import { effectiveTeacher, lessonDuration } from './schedule-policy'
 import { teacherStudentRecord, walletBalance } from './access'
-import { archiveReasons, attendanceStatuses, demoCoinRules, levels, studentStatuses, type ArchiveReason, type Command, type Group, type Level, type Reward, type StudentStatus, type User, type View } from './model'
+import { archiveReasons, attendanceStatuses, defaultGroupLevels, demoCoinRules, studentStatuses, type ArchiveReason, type Command, type Group, type Level, type Reward, type StudentStatus, type User, type View } from './model'
 import { WorkshopIcon } from './WorkshopIcon'
 import { ActionForm, Empty, Panel, SelectField, TextField, formatDate, groupOptions, submissionStatuses, upcoming, userName, valueOf, type Run } from './ui'
 import { TeacherGroupTools } from './TeacherGroupTools'
@@ -117,13 +117,18 @@ function TeacherStudentProfile({ data, run, record }: {
 }
 
 function GroupEditor({ data, run, group }: { data: View; run: Run; group?: Group }) {
+  const configured = data.levelPolicy?.levels ?? defaultGroupLevels
+  const allLevels = [...new Set<Level>(group ? [...configured, group.level] : configured)]
+  const teachers = teachersIn(data).filter(user => !user.disabled || user.id === group?.teacherId)
   return <ActionForm run={run} clear={!group} button={group ? 'Сохранить группу' : 'Создать группу'} command={form => ({
     type: 'group', id: group?.id, title: valueOf(form, 'title'), teacherId: valueOf(form, 'teacher'), courseId: valueOf(form, 'course'), level: valueOf(form, 'level') as Level,
   })}>
     <TextField name="title" label="Название группы" initial={group?.title} />
-    <SelectField name="teacher" label="Преподаватель" options={teachersIn(data).map(user => [user.id, user.name])} initial={group?.teacherId} />
+    <SelectField name="teacher" label="Преподаватель" options={teachers.map(user => [user.id, user.name])} initial={group?.teacherId} />
     <SelectField name="course" label="Курс" options={data.courses.map(item => [item.id, item.title])} initial={group?.courseId} />
-    <SelectField name="level" label="Уровень" options={levels.map(item => [item, item])} initial={group?.level ?? 'B1'} />
+    <SelectField name="level" label="Уровень" options={allLevels.map(item => [item, item])}
+      initial={group?.level ?? (allLevels.includes('B1') ? 'B1' : allLevels[0])} />
+    {data.levelPolicy?.guidance && <p className="cab-muted director-copy">{data.levelPolicy.guidance}</p>}
   </ActionForm>
 }
 
@@ -255,6 +260,7 @@ function MovementForm({ data, run, redeem = false }: { data: View; run: Run; red
   const fields = useRef<HTMLFormElement>(null)
   const confirmation = useRef<HTMLHeadingElement>(null)
   const submit = useRef<HTMLButtonElement>(null)
+  const rules = data.coinRules ?? { ...demoCoinRules, guidance: '' }
   const studentOptions = studentsIn(data).map(user => [user.id, `${user.name} · ${walletBalance(data, user.id)} iCoins`] as const)
   useEffect(() => { if (draft) confirmation.current?.focus() }, [draft])
   const reward = draft?.type === 'redeem' ? data.rewards.find(item => item.id === draft.rewardId) : undefined
@@ -300,11 +306,11 @@ function MovementForm({ data, run, redeem = false }: { data: View; run: Run; red
   }
   return <>
     <form ref={fields} className="cab-form" hidden={Boolean(draft)} onSubmit={prepare}>
-      {!redeem && <p className="cab-muted">Демоправила · домашняя работа +{demoCoinRules.homeworkAward}, посещение +{demoCoinRules.attendanceAward}. Сумму можно изменить.</p>}
+      {!redeem && <p className="cab-muted director-copy">Рекомендуемые начисления · домашняя работа +{rules.homeworkAward}, посещение +{rules.attendanceAward}. {rules.guidance}</p>}
       <SelectField name="student" label={redeem ? 'Ученик для обмена' : 'Ученик'} options={studentOptions} />
       {redeem ? <SelectField name="reward" label="Награда" options={data.rewards.filter(item => item.active !== false).map(item => [item.id, `${item.title} · ${item.price} iCoins`])} /> : <>
         {data.actor.role === 'manager' && <SelectField name="operation" label="Вид операции" options={[['credit', 'Начисление'], ['debit', 'Списание']]} />}
-        <label className="cab-field">Количество iCoins<input name="amount" type="number" min={1} max={100000} step={1} defaultValue={demoCoinRules.homeworkAward} required /></label>
+        <label className="cab-field">Количество iCoins<input name="amount" type="number" min={1} max={100000} step={1} defaultValue={rules.homeworkAward} required /></label>
         <TextField name="reason" label="Причина операции" />
       </>}
       {error && !draft && <p className="cab-error" role="alert">{error}</p>}

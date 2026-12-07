@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { answerPath, AttemptHistory, OfflineResults, ReviewAnswer, ReviewFeedback, ReviewQueue, Status } from './HomeworkReview'
 import { groupStudents } from './access'
+import { defaultNotifications } from './campus-settings'
 import { repeatedAbsences } from './branch-reports'
 import { dayLabel, localDay, moneyLabel, periodBalance, shiftDay } from './billing'
 import { effectiveTeacher, lessonDuration } from './schedule-policy'
@@ -298,7 +299,7 @@ export function Announcements({ data, run }: { data: View; run: Run }) {
     <Panel title={manager ? 'Объявления филиала' : 'Объявления'}>
       {data.announcements.length ? data.announcements.map(item => <article className="cab-record" key={item.id}>
         <h3>{item.title}</h3><p className="cab-text">{item.body}</p>
-        <p className="cab-muted">{formatDate(item.createdAt)} · {item.groupId ? groupName(data, item.groupId) : item.groupIds
+        <p className="cab-muted">{formatDate(item.createdAt)} · {item.organisation ? 'Все филиалы' : item.groupId ? groupName(data, item.groupId) : item.groupIds
           ? data.groups.filter(group => item.groupIds?.includes(group.id)).map(group => group.title).join(', ') : 'Весь филиал'}</p>
         {item.lessonId && <Link className="text-link" to={'/cabinet/' + data.actor.role + '/schedule?lesson=' + encodeURIComponent(item.lessonId)}>Открыть занятие</Link>}
       </article>) : <Empty>Объявлений пока нет.</Empty>}
@@ -310,17 +311,18 @@ export function Announcements({ data, run }: { data: View; run: Run }) {
 function StudentReminders({ data }: { data: View }) {
   const today = localDay()
   const through = shiftDay(today, 7)
-  const next = upcoming(data).filter(lesson => localDay(lesson.startsAt) <= through)
-  const payments = (data.billingPeriods ?? []).filter(period => period.dueOn <= through)
-    .map(period => ({ period, ...periodBalance(period, data.payments ?? [], today) })).filter(item => item.balance > 0)
+  const policy = data.notifications ?? defaultNotifications
+  const next = policy.lessons ? upcoming(data).filter(lesson => localDay(lesson.startsAt) <= through) : []
+  const payments = policy.billing ? (data.billingPeriods ?? []).filter(period => period.dueOn <= through)
+    .map(period => ({ period, ...periodBalance(period, data.payments ?? [], today) })).filter(item => item.balance > 0) : []
   if (!next.length && !payments.length) return null
   return <Panel title="Напоминания">
     <ul className="org-lines">
       {next.map(lesson => <li key={lesson.id}><div>
         <Link className="org-link" to={'/cabinet/student/schedule?lesson=' + encodeURIComponent(lesson.id)}>{lesson.title}</Link>
-        <small>Предстоящее занятие · {formatDate(lesson.startsAt)}</small></div></li>)}
+        <small>{policy.lessonLabel} · {formatDate(lesson.startsAt)}</small></div></li>)}
       {payments.map(({ period, status, balance }) => <li key={period.id}><div>
-        <Link className="org-link" to="/cabinet/student/profile">{status === 'overdue' ? 'Оплата просрочена' : 'Скоро срок оплаты'}</Link>
+        <Link className="org-link" to="/cabinet/student/profile">{status === 'overdue' ? policy.overdueLabel : policy.dueLabel}</Link>
         <small>До {dayLabel(period.dueOn)}</small></div><strong>{moneyLabel(balance)}</strong></li>)}
     </ul>
   </Panel>

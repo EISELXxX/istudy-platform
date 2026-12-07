@@ -17,7 +17,7 @@ const formats: Record<string, readonly string[]> = {
 export const materialFileAccept = Object.keys(formats).map(extension => '.' + extension).join(',')
 const miB = 1024 * 1024
 
-function webUrl(input: string | undefined) {
+export function materialWebUrl(input: string | undefined) {
   if (!input?.trim()) return undefined
   let url: URL
   try {
@@ -60,6 +60,6 @@ export function materialAssets(
   }
   return {
     files: files.length || source?.files ? files : undefined,
-    resourceUrl: command.resourceUrl === undefined ? source?.resourceUrl : webUrl(command.resourceUrl),
+    resourceUrl: command.resourceUrl === undefined ? source?.resourceUrl : materialWebUrl(command.resourceUrl),
   }
 }
