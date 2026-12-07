@@ -1,3 +1,5 @@
+@import './cabinets/workshop-tokens.css';
+
 @font-face {
   font-family: "Campus Display";
   src: url("./assets/fonts/campus-display.woff") format("woff");
@@ -115,9 +117,6 @@ mark { color: var(--ink); background: var(--accent-soft); }
 .course-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem; padding-block: clamp(2rem, 5vw, 4rem); }
 .course-grid h2, .skills-section h2 { font-size: clamp(1.8rem, 3vw, 2.75rem); letter-spacing: -.04em; }
 .course-grid .overline { margin-bottom: .6rem; }
-.course-list article { padding-block: 1rem; border-bottom: 1px solid var(--line); }
-.course-list article:first-child { padding-top: 0; }
-.course-list article:last-child { border-bottom: 0; padding-bottom: 0; }
 .course-list h3, .skill-grid h3 { margin-bottom: .4rem; font-size: 1.2rem; }
 .course-list p, .skill-grid p { color: var(--muted); }
 .skills-section { padding-block: clamp(2rem, 5vw, 4rem); }

@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
-import { Brand, Page } from './layout'
-import { LessonCover } from './LessonCover'
+import { PublicPage } from './layout'
+import sculpture from './assets/signal-sculpture.jpg'
+import { WorkshopIcon } from './cabinets/WorkshopIcon'
 import { moneyLabel } from './cabinets/billing'
 import { publicDefaults } from './cabinets/campus-settings'
 import { cabinetStore, watchWorkspace } from './cabinets/store'
@@ -48,91 +49,78 @@ export function Home() {
   }, [key, sectionName])
 
   return (
-    <>
-      <header className="site-header campus-public-header">
-        <div className="container header-inner">
-          <Brand />
-          <nav className="public-nav" aria-label="Разделы главной страницы">
-            <Link to="/?section=course">Курсы</Link>
-            <Link to="/?section=prices">Тарифы</Link>
-            <Link to="/?section=branches">Филиалы</Link>
-          </nav>
-          <Link className="button button-outline" to="/login">Личный кабинет</Link>
+    <PublicPage title="Подготовка к IELTS" home>
+      <section className="campus-hero" aria-labelledby="hero-title">
+        <div className="container campus-hero-grid">
+          <div className="campus-hero-copy">
+            <p className="campus-eyebrow">iStudy IELTS центр</p>
+            <h1 id="hero-title">Хороший урок<br/>продолжается <em>здесь.</em></h1>
+            <p className="campus-lead director-copy">{content.lead}</p>
+            <div className="campus-actions">
+              <Link className="button campus-primary" to="/?section=trial">Записаться на пробный урок <span aria-hidden="true">→</span></Link>
+              <Link className="campus-alt" to="/login">Открыть кабинет <span aria-hidden="true">↗</span></Link>
+            </div>
+          </div>
+          <img className="hero-sculpture" src={sculpture} width="560" height="467" fetchPriority="high" alt="" />
         </div>
-      </header>
-      <Page title="Подготовка к IELTS">
-        <section className="campus-hero" aria-labelledby="hero-title">
-          <div className="container campus-hero-grid">
-            <div className="campus-hero-copy">
-              <p className="campus-eyebrow">iStudy IELTS центр · Демо платформы</p>
-              <h1 id="hero-title">Хороший урок<br/>продолжается <br/><em>здесь.</em></h1>
-              <p className="campus-lead director-copy">{content.lead}</p>
-              <div className="campus-actions">
-                <Link className="button campus-primary" to="/login">Открыть кабинет <span aria-hidden="true">↗</span></Link>
-                <Link className="campus-alt" to="/?section=trial">Записаться на пробный урок</Link>
-              </div>
-            </div>
-            <LessonCover />
+      </section>
+      <section className="course-section" id="course" tabIndex={-1} aria-labelledby="course-title">
+        <div className="container course-grid">
+          <h2 id="course-title">Курсы</h2>
+          <div className="course-list">
+            {content.courses.length ? content.courses.map(course => (
+              <article key={course.id}><span className="course-icon" aria-hidden="true"><WorkshopIcon name="lessons" /></span><div><h3>{course.title}</h3><p className="director-copy">{course.description}</p></div></article>
+            )) : <p>Опубликованных курсов пока нет.</p>}
           </div>
-        </section>
-        <section className="course-section" id="course" tabIndex={-1} aria-labelledby="course-title">
-          <div className="container course-grid">
-            <h2 id="course-title">Курсы</h2>
-            <div className="course-list">
-              {content.courses.length ? content.courses.map(course => (
-                <article key={course.id}><h3>{course.title}</h3><p className="director-copy">{course.description}</p></article>
-              )) : <p>Опубликованных курсов пока нет.</p>}
-            </div>
-          </div>
-        </section>
-        <section className="container landing-section" id="steps" tabIndex={-1} aria-labelledby="steps-title">
-          <h2 id="steps-title">Как проходит обучение</h2>
-          <ol className="landing-grid landing-steps">
-            {steps.map(([title, description], index) => (
-              <li key={title}>
-                <span className="landing-step-number" aria-hidden="true">{index + 1}</span>
-                <h3>{title}</h3><p>{description}</p>
+        </div>
+      </section>
+      <section className="container landing-section" id="steps" tabIndex={-1} aria-labelledby="steps-title">
+        <h2 id="steps-title">Как проходит обучение</h2>
+        <ol className="landing-grid landing-steps">
+          {steps.map(([title, description], index) => (
+            <li key={title}>
+              <span className="landing-step-number" aria-hidden="true">{index + 1}</span>
+              <h3>{title}</h3><p>{description}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <section className="course-section" id="prices" tabIndex={-1} aria-labelledby="prices-title">
+        <div className="container landing-section">
+          <h2 id="prices-title">Тарифы</h2>
+          <ul className="landing-grid landing-prices">
+            {content.tariffs.length ? content.tariffs.map(tariff => (
+              <li key={tariff.id} className="landing-price">
+                <p className="overline">Пример, демо</p>
+                <h3>{tariff.title}</h3>
+                <p className="landing-price-amount"><strong>{moneyLabel(tariff.amount)}</strong> <span>/ мес.</span></p>
+                <p className="director-copy">{tariff.description}</p>
               </li>
-            ))}
-          </ol>
-        </section>
-        <section className="course-section" id="prices" tabIndex={-1} aria-labelledby="prices-title">
-          <div className="container landing-section">
-            <h2 id="prices-title">Тарифы</h2>
-            <ul className="landing-grid landing-prices">
-              {content.tariffs.length ? content.tariffs.map(tariff => (
-                <li key={tariff.id} className="landing-price">
-                  <p className="overline">Пример, демо</p>
-                  <h3>{tariff.title}</h3>
-                  <p className="landing-price-amount"><strong>{moneyLabel(tariff.amount)}</strong> <span>/ мес.</span></p>
-                  <p className="director-copy">{tariff.description}</p>
-                </li>
-              )) : <li>Опубликованных демо-тарифов пока нет.</li>}
-            </ul>
-          </div>
-        </section>
-        <section className="container landing-section" id="branches" tabIndex={-1} aria-labelledby="branches-title">
-          <h2 id="branches-title">Филиалы</h2>
-          <ul className="landing-grid landing-branches">
-            {content.branches.map(branch => (
-              <li key={branch.id}><h3>{branch.title}</h3><p>{branch.address}</p></li>
-            ))}
+            )) : <li>Опубликованных демо-тарифов пока нет.</li>}
           </ul>
-          {content.contacts && <p className="director-copy">{content.contacts}</p>}
-        </section>
-        <section className="course-section" id="faq" tabIndex={-1} aria-labelledby="faq-title">
-          <div className="container course-grid landing-faq">
-            <h2 id="faq-title">Частые вопросы</h2>
-            <div className="landing-questions">
-              {questions.map(([question, answer]) => (
-                <details key={question}><summary>{question}</summary><p>{answer}</p></details>
-              ))}
-            </div>
+        </div>
+      </section>
+      <section className="container landing-section" id="branches" tabIndex={-1} aria-labelledby="branches-title">
+        <h2 id="branches-title">Филиалы</h2>
+        <ul className="landing-grid landing-branches">
+          {content.branches.map(branch => (
+            <li key={branch.id}><WorkshopIcon name="branches"/><div><h3>{branch.title}</h3><p>{branch.address}</p></div></li>
+          ))}
+        </ul>
+        {content.contacts && <p className="director-copy">{content.contacts}</p>}
+      </section>
+      <section className="course-section" id="faq" tabIndex={-1} aria-labelledby="faq-title">
+        <div className="container course-grid landing-faq">
+          <h2 id="faq-title">Частые вопросы</h2>
+          <div className="landing-questions">
+            {questions.map(([question, answer]) => (
+              <details key={question}><summary>{question}</summary><p>{answer}</p></details>
+            ))}
           </div>
-        </section>
-        <TrialSignup courses={content.courses} branches={content.branches} />
-      </Page>
-    </>
+        </div>
+      </section>
+      <TrialSignup courses={content.courses} branches={content.branches} />
+    </PublicPage>
   )
 }
 

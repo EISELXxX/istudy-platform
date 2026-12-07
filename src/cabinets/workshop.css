@@ -1,4 +1,3 @@
-@import './workshop-tokens.css';
 
 .ws-frame {
   --paper:var(--ist-color-paper); --line:var(--ist-color-border); --muted:var(--ist-color-text-muted);
