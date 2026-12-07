@@ -1,3 +1,4 @@
+import { homeworkResults } from './homework-results'
 import { Link } from 'react-router'
 import { groupStudents, isHomeworkRecipient } from './access'
 import type { GroupTopic, TopicStatus, View } from './model'
@@ -25,10 +26,10 @@ export function TeacherGroupTools({ data, run, groupId }: { data: View; run: Run
     <Panel title="Отчёт по группе">
       <p className="cab-muted">Активные ученики. Посещаемость по выставленным отметкам, баллы по принятым работам.</p>
       {members.length ? <table className="org-table org-analytics"><caption className="sr-only">Успеваемость и посещаемость</caption>
-        <thead><tr><th scope="col">Ученик</th><th scope="col">Посещено</th><th scope="col">Принято работ</th><th scope="col">Средний балл</th></tr></thead>
+        <thead><tr><th scope="col">Ученик</th><th scope="col">Посещено</th><th scope="col">Выполнено работ</th><th scope="col">Средний балл</th></tr></thead>
         <tbody>{members.map(student => {
           const marks = data.attendance.filter(mark => mark.studentId === student.id && lessons.has(mark.lessonId))
-          const accepted = data.submissions.filter(answer => answer.studentId === student.id && ids.has(answer.homeworkId) && answer.status === 'accepted')
+          const accepted = homeworkResults(data.submissions).filter(answer => answer.studentId === student.id && ids.has(answer.homeworkId) && answer.status === 'accepted')
           const scores = accepted.flatMap(answer => answer.score === undefined ? [] : [answer.score])
           const assigned = tasks.filter(task => isHomeworkRecipient(task, student.id)).length
           return <tr key={student.id}>

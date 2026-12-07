@@ -55,7 +55,7 @@ export function seedData(today = new Date()): Data {
       })),
       { id: 'other-material', groupId: 'other-group', authorId: 'other-teacher', title: 'Контрольный материал другой группы', body: 'Описание задания.', category: 'Writing', publishedAt: date(-2) },
     ],
-    homework: [{ id: 'reading-task', groupId: 'evening', authorId: 'mira', lessonId: 'reading', title: 'Разбор Reading', body: 'Своими словами объясните разницу между False и Not Given.', dueAt: date(4) }],
+    homework: [{ id: 'reading-task', groupId: 'evening', authorId: 'mira', lessonId: 'reading', materialIds: ['guide-2'], title: 'Разбор Reading', body: 'Своими словами объясните разницу между False и Not Given.', dueAt: date(4) }],
     submissions: [],
     attendance: [{ lessonId: 'reading', studentId: 'ayan', status: 'present' }, { lessonId: 'reading', studentId: 'aliya', status: 'absent' }],
     coins: [

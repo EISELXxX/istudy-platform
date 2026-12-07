@@ -1,3 +1,4 @@
+import { homeworkResults } from './homework-results'
 import { Link } from 'react-router'
 import { Status } from './HomeworkReview'
 import { attendanceStatuses, type View } from './model'
@@ -22,18 +23,18 @@ export function CampusProgress({ data }: { data: View }) {
   const marks = [...data.attendance].sort((a, b) =>
     (lessons.get(b.lessonId)?.startsAt ?? '').localeCompare(lessons.get(a.lessonId)?.startsAt ?? ''))
   const tasks = new Map(data.homework.map(task => [task.id, task.title]))
-  const reviewed = data.submissions.filter(answer => answer.status !== 'submitted' && tasks.has(answer.homeworkId))
+  const reviewed = homeworkResults(data.submissions).filter(answer => tasks.has(answer.homeworkId))
     .sort((a, b) => (b.reviewedAt ?? b.updatedAt).localeCompare(a.reviewedAt ?? a.updatedAt))
   return <div className="progress-page">
     <div className="progress-band">
       <Metric label="Посещаемость" value={marks.filter(item => item.status !== 'absent').length}
         total={marks.length} detail="Посещено из отмеченных занятий" to="/cabinet/student/lessons" />
-      <Metric label="Домашние работы" value={data.submissions.filter(item => item.status === 'accepted').length}
-        total={data.homework.length} detail="Принято из назначенных заданий" to="/cabinet/student/homework" />
+      <Metric label="Домашние работы" value={reviewed.filter(item => item.status === 'accepted').length}
+        total={data.homework.length} detail="Выполнено из назначенных заданий" to="/cabinet/student/homework" />
       <Metric label="Практика" value={data.attempts.filter(item => item.correct).length} total={data.attempts.length}
         detail="Примеров с верным последним ответом" to="/cabinet/student/library" />
     </div>
-    <section className="progress-log"><h2>Проверенные работы</h2>
+    <section className="progress-log"><h2>Работы, проверенные на занятии</h2>
       {reviewed.length ? <ul>{reviewed.map(answer => {
         const checkedAt = answer.reviewedAt ?? answer.updatedAt
         return <li className="progress-review" key={answer.id}>

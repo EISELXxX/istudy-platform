@@ -50,6 +50,7 @@
 .review-status { padding: .2rem .55rem; border-radius: .3rem; font-size: .81rem; font-weight: 700; }
 .review-status-submitted { color: var(--ist-color-info); background: var(--ist-color-info-soft); }
 .review-status-revise { color: var(--ist-color-warning); background: var(--ist-color-warning-soft); }
+.review-status-incomplete { color: var(--ist-color-danger); background: var(--ist-color-danger-soft); }
 .review-status-accepted { color: var(--ist-color-success); background: var(--ist-color-success-soft); }
 .review-paper { border-top: .25rem solid var(--ist-color-brand); }
 .review-spread { align-items: start; }

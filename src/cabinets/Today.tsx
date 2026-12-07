@@ -1,3 +1,4 @@
+import { homeworkResults } from './homework-results'
 import sculpture from '../assets/signal-sculpture.jpg'
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router'
@@ -24,24 +25,25 @@ function Arrow() {
 }
 
 function NextAction({ data, lesson, task }: { data: View; lesson?: Lesson; task?: View['homework'][number] }) {
-  const response = task && data.submissions.find(answer => answer.homeworkId === task.id)
+  const checked = homeworkResults(data.submissions)
+  const response = task && checked.find(answer => answer.homeworkId === task.id)
   const overdue = task && Date.parse(task.dueAt) < Date.now()
-  const latestResponse = [...data.submissions].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+  const latestResponse = checked.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
 
   return <section className="today-focus" aria-labelledby="today-action-title">
     <img className="today-sculpture" src={sculpture} width="560" height="467" alt="" />
     <div className="today-focus-meta">
       <span className="today-kicker">{task ? 'Домашнее задание' : lesson ? 'Следующее занятие' : 'Самоподготовка'}</span>
-      {response && <span className="today-status">{submissionStatuses[response.status]}</span>}
+      {task && <span className="today-status">{submissionStatuses[response?.status ?? 'submitted']}</span>}
     </div>
     <h2 id="today-action-title">{task?.title ?? lesson?.title ?? 'Материалы для повторения'}</h2>
     <p className="today-instruction">{task ? (response?.feedback || task.body) : lesson ? (lesson.body || 'Подробности занятия доступны в расписании.') : 'Откройте библиотеку своей группы.'}</p>
     {task && <p className={'today-due' + (overdue ? ' is-overdue' : '')}>
-      {overdue ? 'Срок прошёл · ' : 'Сдать до '}<time dateTime={task.dueAt}>{formatDate(task.dueAt)}</time>
+      {overdue ? 'Срок прошёл · ' : 'Выполнить до '}<time dateTime={task.dueAt}>{formatDate(task.dueAt)}</time>
     </p>}
     <div className="today-focus-actions">
       <Link className="button button-primary today-primary" to={task ? `${base}/homework?task=${encodeURIComponent(task.id)}` : lesson ? lessonPath(lesson) : base + '/library'}>
-        {task ? response && task.mode !== 'offline' ? 'Доработать ответ' : 'Открыть задание' : lesson ? 'К расписанию' : 'В библиотеку'} <Arrow />
+        {task ? 'Открыть задание' : lesson ? 'К расписанию' : 'В библиотеку'} <Arrow />
       </Link>
       {!task && latestResponse && <Link className="today-link" to={`${base}/homework?task=${encodeURIComponent(latestResponse.homeworkId)}`}>Последняя работа · {submissionStatuses[latestResponse.status]}</Link>}
     </div>
@@ -79,10 +81,10 @@ export function Today({ data }: { data: View }) {
   }, [returnMaterial])
   const group = data.groups[0]
   const lesson = upcoming(data)[0]
-  const task = studentHomework(data, 'todo', null)[0]?.task
+  const task = studentHomework(data, 'upcoming', null).find(item => !item.answer || item.answer.status === 'revise')?.task
   const materials = [...data.materials].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, data.actor.overviewMaterials ?? 3)
   const announcements = data.announcements.slice(0, 3)
-  const review = data.submissions.filter(answer => answer.status !== 'submitted')
+  const review = homeworkResults(data.submissions)
     .sort((a, b) => (b.reviewedAt ?? b.updatedAt).localeCompare(a.reviewedAt ?? a.updatedAt))[0]
   const reviewedTask = review && data.homework.find(item => item.id === review.homeworkId)
   return <div className="today-workbook">

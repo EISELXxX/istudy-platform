@@ -35,7 +35,7 @@ function BranchReportPanel({ data }: { data: View }) {
   const metrics = report ? [
     ['Активные ученики сейчас', report.activeStudents], ['Завершено занятий', report.completedLessons],
     ['Отменено занятий', report.cancelledLessons], ['Посещено из отмеченных', attendance],
-    ['Принято работ', report.accepted], ['Заявок', report.newLeads], ['Зачислений из заявок', report.enrollments],
+    ['Выполнено работ', report.accepted], ['Заявок', report.newLeads], ['Зачислений из заявок', report.enrollments],
     ['Внесено (₸)', report.paymentTotal], ['Начислено iCoins', report.credits], ['Списано iCoins', report.debits],
   ] as const : []
   function download() {
@@ -51,7 +51,7 @@ function BranchReportPanel({ data }: { data: View }) {
         ['Группы', group.title, 'Завершено занятий', group.completed],
         ['Группы', group.title, 'Опубликовано материалов', group.materials],
         ['Группы', group.title, 'Посещено из отмеченных', group.attended + ' / ' + group.marks],
-        ['Группы', group.title, 'Принято работ', group.accepted],
+        ['Группы', group.title, 'Выполнено работ', group.accepted],
         ['Группы', group.title, 'Средний балл', group.average ?? 'Нет оценок'])
     }
     if (retention) rows.push(['Продления', branch, 'Периодов с истёкшим сроком наблюдения', retention.observed],
@@ -60,7 +60,7 @@ function BranchReportPanel({ data }: { data: View }) {
     for (const teacher of report.teachers) {
       rows.push(['Преподаватели', teacher.name, 'Занятий в расписании', teacher.lessons],
         ['Преподаватели', teacher.name, 'Минут в расписании', teacher.minutes],
-        ['Преподаватели', teacher.name, 'Ручных проверок ответов', teacher.reviewed])
+        ['Преподаватели', teacher.name, 'Результатов очной проверки', teacher.reviewed])
     }
     downloadFile(toCsv(rows), 'text/csv;charset=utf-8', 'istudy-report-' + from + '-' + to + '.csv')
   }
@@ -88,15 +88,15 @@ function BranchReportPanel({ data }: { data: View }) {
         </dl>
       </Panel>
       <Panel title="Успеваемость и посещаемость групп">
-        <p className="cab-muted">В среднем балле учитываются принятые работы с оценкой. Посещаемость берётся из заполненного журнала.</p>
+        <p className="cab-muted">В среднем балле учитываются выполненные работы с оценкой. Посещаемость берётся из заполненного журнала.</p>
         {report.groups.length ? <table className="org-table org-analytics">
-          <caption className="sr-only">Группы, посещаемость, принятые работы и средний балл</caption>
-          <thead><tr><th scope="col">Группа</th><th scope="col">Ученики сейчас</th><th scope="col">Посещено</th><th scope="col">Принято работ</th><th scope="col">Средний балл</th></tr></thead>
+          <caption className="sr-only">Группы, посещаемость, выполненные работы и средний балл</caption>
+          <thead><tr><th scope="col">Группа</th><th scope="col">Ученики сейчас</th><th scope="col">Посещено</th><th scope="col">Выполнено работ</th><th scope="col">Средний балл</th></tr></thead>
           <tbody>{report.groups.map(group => <tr key={group.id}>
             <th scope="row">{group.title}<small className="manager-table-meta">Уроков · {group.completed} · Материалов · {group.materials}</small></th>
             <td><span className="org-mobile-label">Ученики сейчас · </span>{group.students}</td>
             <td><span className="org-mobile-label">Посещено · </span>{group.marks ? group.attended + ' / ' + group.marks : 'Нет отметок'}</td>
-            <td><span className="org-mobile-label">Принято · </span>{group.accepted}</td>
+            <td><span className="org-mobile-label">Выполнено · </span>{group.accepted}</td>
             <td><span className="org-mobile-label">Средний балл · </span>{group.average === undefined ? 'Нет оценок' : group.average + ' из 100'}</td>
           </tr>)}</tbody>
         </table> : <Empty>Групп пока нет.</Empty>}
@@ -109,7 +109,7 @@ function BranchReportPanel({ data }: { data: View }) {
         </ul>
       </Panel>}
       <Panel title="Нагрузка преподавателей">
-        <p className="cab-muted">Занятия в расписании без отмен. Ручные проверки учитываются по сохранённому автору проверки.</p>
+        <p className="cab-muted">Занятия в расписании без отмен. Учитывается последняя отметка преподавателя по каждой работе.</p>
         {report.teachers.length ? <table className="org-table org-analytics">
           <caption className="sr-only">Нагрузка и проверки преподавателей</caption>
           <thead><tr><th scope="col">Преподаватель</th><th scope="col">Занятий</th><th scope="col">Минут в расписании</th><th scope="col">Проверок</th></tr></thead>

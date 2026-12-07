@@ -1,6 +1,6 @@
+import { homeworkResults } from './homework-results'
 import { Link } from 'react-router'
 import { cabinetPath } from '../roles'
-import { answerPath } from './HomeworkReview'
 import { localDay, moneyLabel, periodBalance } from './billing'
 import type { View } from './model'
 import { formatDate, groupName, upcoming, userName } from './ui'
@@ -11,13 +11,13 @@ export function StaffHome({ data }: { data: View }) {
   const teacher = data.actor.role === 'teacher'
   const base = cabinetPath(data.actor.role)
   const next = upcoming(data)[0]
-  const pending = data.submissions.filter(item => item.status === 'submitted')
-    .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
+  const tasks = [...data.homework].sort((a, b) => a.dueAt.localeCompare(b.dueAt))
+  const nextTask = tasks.find(task => Date.parse(task.dueAt) >= Date.now()) ?? tasks.at(-1)
+  const checked = homeworkResults(data.submissions).length
   const activeStudents = data.users.filter(user => user.role === 'student' && user.status === 'active')
   const teachers = data.users.filter(user => user.role === 'teacher')
   const ledger = [...data.coins].sort((a,b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 3)
   const activity = [...data.activity].sort((a,b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5)
-  const review = pending[0]
   const leadCount = (data.leads ?? []).filter(item => item.stage !== 'enrolled' && item.stage !== 'closed').length
   const today = localDay()
   const overdue = (data.billingPeriods ?? []).map(period => periodBalance(period, data.payments ?? [], today))
@@ -34,10 +34,10 @@ export function StaffHome({ data }: { data: View }) {
     <div className="staff-desk">
       {teacher ? <section className="staff-feature">
         <div className="staff-feature-label"><WorkshopIcon name="homework"/> Проверка домашних работ</div>
-        <h2>{review ? data.homework.find(task => task.id === review.homeworkId)?.title : 'Очередь свободна'}</h2>
-        <p>{review ? userName(data, review.studentId) + ' · В очереди: ' + pending.length : 'Новые ответы учеников появятся в очереди.'}</p>
-        <Link className="staff-feature-link" to={review ? answerPath(review.id) : base + '/homework'}>
-          {review ? 'Проверить ответ' : 'Открыть задания'} <span aria-hidden="true">→</span></Link>
+        <h2>{nextTask?.title ?? 'Домашних заданий пока нет'}</h2>
+        <p>{nextTask ? groupName(data, nextTask.groupId) + ' · До ' + formatDate(nextTask.dueAt) : 'Назначьте задание и внесите результаты после занятия.'}</p>
+        <Link className="staff-feature-link" to={base + '/homework' + (nextTask ? '?task=' + encodeURIComponent(nextTask.id) : '')}>
+          {nextTask ? 'Открыть журнал задания' : 'Открыть задания'} <span aria-hidden="true">→</span></Link>
       </section> : <section className="staff-feature staff-feature-manager">
         <div className="staff-feature-label"><WorkshopIcon name="schedule"/> Ближайшее занятие</div>
         <h2>{next?.title ?? 'Расписание свободно'}</h2>
@@ -65,6 +65,7 @@ export function StaffHome({ data }: { data: View }) {
           <div><dt><Link to={base+'/students'}>Активные ученики</Link></dt><dd>{activeStudents.length}</dd></div>
           <div><dt><Link to={base+'/groups'}>Группы</Link></dt><dd>{data.groups.length}</dd></div>
           <div><dt><Link to={base+'/teachers'}>Преподаватели</Link></dt><dd>{teachers.length}</dd></div>
+          <div><dt><Link to={base+'/analytics'}>Проверено домашних работ</Link></dt><dd>{checked}</dd></div>
         </dl>}
         {teacher && <Link className="text-link" to={base + '/schedule'}>Всё расписание</Link>}
       </section>

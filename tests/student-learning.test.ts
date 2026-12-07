@@ -10,20 +10,20 @@ test('homework filters keep linked work accessible and only flag actionable item
     id, dueAt, title: id, body: 'Учебное задание', groupId: 'group', authorId: 'teacher',
   })
   const makeAnswer = (homeworkId: string, status: Submission['status']): Submission => ({
-    id: 'answer-' + homeworkId, homeworkId, status, studentId: 'student', body: 'Ответ', updatedAt: due,
+    id: 'answer-' + homeworkId, homeworkId, status, studentId: 'student', body: 'Ответ', updatedAt: due, reviewedBy: status === 'submitted' ? undefined : 'mira',
   })
   const data = {
     homework: [makeTask('done'), makeTask('review'), makeTask('late'), makeTask('revise'), makeTask('future', '2026-12-09T00:00:00Z')],
-    submissions: [makeAnswer('done', 'accepted'), makeAnswer('review', 'submitted'), makeAnswer('revise', 'revise')],
+    submissions: [makeAnswer('done', 'accepted'), makeAnswer('review', 'submitted'), makeAnswer('revise', 'revise'), { ...makeAnswer('future', 'accepted'), reviewedBy: undefined }],
   }
 
-  const queue = studentHomework(data, 'todo', null, now)
-  assert.deepEqual(queue.map(item => item.task.id), ['revise', 'late', 'future'])
-  assert.deepEqual(queue.map(item => item.overdue), [true, true, false])
-  assert.deepEqual(studentHomework(data, 'review', null, now).map(item => item.task.id), ['review'])
-  const linked = studentHomework(data, 'done', 'late', now)
-  assert.deepEqual(linked.map(item => item.task.id), ['done', 'late'])
-  assert.equal(linked[0].overdue, false)
+  const upcoming = studentHomework(data, 'upcoming', null, now)
+  assert.deepEqual(upcoming.map(item => item.task.id), ['future'])
+  assert.equal(upcoming[0].answer, undefined)
+  const past = studentHomework(data, 'past', null, now)
+  assert.deepEqual(past.map(item => item.overdue), [false, true, true, false])
+  const linked = studentHomework(data, 'upcoming', 'late', now)
+  assert.deepEqual(linked.map(item => item.task.id), ['future', 'late'])
   assert.equal(homeworkFilter('unknown'), 'all')
 })
 

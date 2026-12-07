@@ -79,7 +79,13 @@ test('learner data requests are private and the director can correct, export and
   assert.equal((await store.read('student', student.token)).actor.name, 'Аян Демо')
 
   await store.run('student', { type: 'material-bookmark', materialId: 'guide-2', saved: true }, student.token)
-  await store.run('student', { type: 'homework-draft', homeworkId: 'reading-task', body: 'Личный черновик' }, student.token)
+  const legacy = await openDB('admin-privacy', 1)
+  const tx = legacy.transaction('workspace', 'readwrite')
+  const data = await tx.store.get('data')
+  data.homeworkDrafts = [{ studentId: 'ayan', homeworkId: 'reading-task', body: 'Личный черновик', updatedAt: new Date().toISOString() }]
+  await tx.store.put(data, 'data')
+  await tx.done
+  legacy.close()
   const directorView = await store.read('admin', director.token)
   assert.equal(directorView.materialBookmarks, undefined)
   assert.equal(directorView.homeworkDrafts, undefined)

@@ -34,9 +34,9 @@ export function DirectorReports({ data }: { data: View }) {
         'Зачислено из заявок периода', 'Оплаты ₸', 'Просрочено сейчас ₸', 'Начислено iCoins', 'Списано iCoins'],
       ...branches.map(item => [item.title, item.active, item.completed, item.attended, item.marks, item.inquiries, item.converted,
         item.paid, item.overdue, item.credits, item.debits]),
-      [], ['Филиал', 'Группа', 'Посещено', 'Отметок', 'Принято работ', 'Средний балл'],
+      [], ['Филиал', 'Группа', 'Посещено', 'Отметок', 'Выполнено работ', 'Средний балл'],
       ...branches.flatMap(item => item.groups.map(group => [item.title, group.title, group.attended, group.marks, group.accepted, group.average ?? 'Нет оценок'])),
-      [], ['Филиал', 'Преподаватель', 'Занятия', 'Минуты', 'Ручные проверки'],
+      [], ['Филиал', 'Преподаватель', 'Занятия', 'Минуты', 'Проверенные работы'],
       ...branches.flatMap(item => item.teachers.map(teacher => [item.title, teacher.name, teacher.lessons, teacher.minutes, teacher.reviewed])),
     ]
     downloadFile(toCsv(rows), 'text/csv;charset=utf-8', 'istudy-network-' + from + '-' + to + '.csv')
@@ -86,23 +86,23 @@ export function DirectorReports({ data }: { data: View }) {
         </table>
       </Panel>
       <Panel title="Успеваемость и нагрузка">
-        <p className="cab-muted">Балл учитывает принятые работы с оценкой. Нагрузка включает занятия в расписании без отмен и сохранённые ручные проверки.</p>
+        <p className="cab-muted">Балл учитывает выполненные работы с оценкой. Нагрузка включает занятия в расписании без отмен и сохранённые результаты проверки преподавателем.</p>
         {branches.map(item => <section className="director-academic" key={item.id}>
           <h3>{item.title}</h3>
           {item.groups.length ? <table className="org-table org-analytics director-report">
             <caption>Успеваемость групп</caption>
-            <thead><tr><th scope="col">Группа</th><th scope="col">Посещаемость</th><th scope="col">Принято работ</th><th scope="col">Средний балл</th></tr></thead>
+            <thead><tr><th scope="col">Группа</th><th scope="col">Посещаемость</th><th scope="col">Выполнено работ</th><th scope="col">Средний балл</th></tr></thead>
             <tbody>{item.groups.map(group => <tr key={group.id}>
               <th scope="row">{group.title}</th><DataCell label="Посещаемость">{ratio(group.attended, group.marks)}</DataCell>
-              <DataCell label="Принято работ">{group.accepted}</DataCell><DataCell label="Средний балл">{group.average ?? 'Нет оценок'}</DataCell>
+              <DataCell label="Выполнено работ">{group.accepted}</DataCell><DataCell label="Средний балл">{group.average ?? 'Нет оценок'}</DataCell>
             </tr>)}</tbody>
           </table> : <Empty>Групп пока нет.</Empty>}
           {item.teachers.length ? <table className="org-table org-analytics director-report">
             <caption>Нагрузка преподавателей</caption>
-            <thead><tr><th scope="col">Преподаватель</th><th scope="col">Занятий</th><th scope="col">Минут</th><th scope="col">Ручных проверок</th></tr></thead>
+            <thead><tr><th scope="col">Преподаватель</th><th scope="col">Занятий</th><th scope="col">Минут</th><th scope="col">Проверено работ</th></tr></thead>
             <tbody>{item.teachers.map(teacher => <tr key={teacher.id}>
               <th scope="row">{teacher.name}</th><DataCell label="Занятий">{teacher.lessons}</DataCell>
-              <DataCell label="Минут">{teacher.minutes}</DataCell><DataCell label="Ручных проверок">{teacher.reviewed}</DataCell>
+              <DataCell label="Минут">{teacher.minutes}</DataCell><DataCell label="Проверено работ">{teacher.reviewed}</DataCell>
             </tr>)}</tbody>
           </table> : <Empty>Преподавателей пока нет.</Empty>}
         </section>)}

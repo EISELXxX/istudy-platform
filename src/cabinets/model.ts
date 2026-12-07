@@ -23,7 +23,7 @@ export type Mark = keyof typeof attendanceStatuses
 export function isAttendanceMark(value: string): value is Mark {
   return Object.hasOwn(attendanceStatuses, value)
 }
-export type Review = 'revise' | 'accepted'
+export type Review = 'revise' | 'accepted' | 'incomplete'
 
 export interface User {
   id: string
@@ -59,12 +59,11 @@ export interface QuizQuestion {
   choices?: readonly string[]
   answers?: readonly string[]
 }
-export const homeworkModes: Record<HomeworkMode, string> = {
-  online: 'Сдача в кабинете', offline: 'Очная сдача', quiz: 'Тест с автопроверкой',
-}
 export interface Homework {
   id: string; groupId: string; authorId: string; title: string; body: string; dueAt: string
-  lessonId?: string; studentId?: string; mode?: HomeworkMode; quiz?: QuizQuestion[]
+  lessonId?: string; studentId?: string; materialIds?: string[]; revision?: number; deletedAt?: string
+  // Historical assignment data retained for backups and student exports.
+  mode?: HomeworkMode; quiz?: QuizQuestion[]
 }
 export interface SubmissionAttempt {
   body: string; updatedAt: string; submittedAt?: string; reviewedAt?: string; reviewedBy?: string
@@ -162,15 +161,12 @@ export type Command =
   | { type: 'data-request'; kind: DataRequestKind; reason: string }
   | ({ type: 'lesson'; id?: string; groupId: string; startsAt: string; status: LessonStatus; cancellationReason?: string; teacherPlan?: string; durationMinutes?: number; roomId?: string | null; substituteId?: string | null } & TitleBody)
   | ({ type: 'material'; id?: string; groupId: string; category: Category; lessonId?: string; resourceUrl?: string; copyFromId?: string; addFiles?: Omit<MaterialFile, 'id'>[]; removeFiles?: string[] } & TitleBody)
-  | ({ type: 'homework'; groupId: string; dueAt: string; lessonId?: string; studentId?: string; mode?: HomeworkMode; quiz?: readonly QuizQuestion[] } & TitleBody)
+  | ({ type: 'homework'; groupId: string; dueAt: string; lessonId?: string; studentId?: string; materialIds?: string[]; id?: string; expectedRevision?: number } & TitleBody)
   | ({ type: 'announcement' } & ({ groupId: string; groupIds?: never; audience?: never }
     | { groupId?: never; groupIds: readonly string[]; audience?: never }
     | { groupId?: never; groupIds?: never; audience: 'branch' }) & TitleBody)
   | { type: 'material-bookmark'; materialId: string; saved: boolean }
-  | { type: 'homework-draft'; homeworkId: string; body: string }
-  | { type: 'submit'; homeworkId: string; body: string }
-  | { type: 'quiz-submit'; homeworkId: string; answers: string[] }
-  | { type: 'review'; submissionId: string; feedback: string; result: Review; score?: number; expectedRevision?: number }
+  | { type: 'homework-delete'; id: string; expectedRevision: number }
   | { type: 'offline-result'; homeworkId: string; studentId: string; feedback: string; result: Review; score?: number; expectedRevision: number }
   | { type: 'room'; id?: string; title: string; capacity: number }
   | { type: 'attendance'; lessonId: string; marks: { studentId: string; status: Mark }[] }

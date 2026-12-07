@@ -1,3 +1,6 @@
+import { openDB } from 'idb'
+import type { Command } from '../src/cabinets/model.ts'
+import { homeworkResult } from '../src/cabinets/homework-results.ts'
 import { projectView, teacherStudentRecord } from '../src/cabinets/access.ts'
 import { seedData } from '../src/cabinets/seed.ts'
 import 'fake-indexeddb/auto'
@@ -28,17 +31,81 @@ test('published materials persist and are visible only to their group', async ()
   await reopened.close()
 })
 
-test('homework moves from assignment through submission to teacher feedback', async () => {
-  const store = createCabinetStore('homework-test')
-  await store.run('teacher', { type: 'homework', groupId: 'evening', title: 'Writing task', body: 'Напишите абзац.', dueAt: '2030-08-10T12:00:00Z' })
-  const task = (await store.read('student')).homework.find(item => item.title === 'Writing task')!
-  await store.run('student', { type: 'submit', homeworkId: task.id, body: 'My answer.' })
-  const submission = (await store.read('teacher')).submissions.find(item => item.homeworkId === task.id)!
-  await store.run('teacher', { type: 'review', submissionId: submission.id, feedback: 'Добавьте пример.', result: 'revise' })
-  assert.equal((await store.read('student')).submissions.find(item => item.id === submission.id)?.feedback, 'Добавьте пример.')
-  await store.run('student', { type: 'submit', homeworkId: task.id, body: 'My revised answer.' })
-  await store.run('teacher', { type: 'review', submissionId: submission.id, feedback: 'Пример на месте.', result: 'accepted' })
-  await assert.rejects(store.run('student', { type: 'submit', homeworkId: task.id, body: 'Already accepted.' }), /уже принят/i)
+test('teacher assigns, edits, records and removes homework across role views', async () => {
+  const store = createCabinetStore('offline-diary')
+  const create = { type: 'homework', groupId: 'evening', studentId: 'ayan', title: 'Очное задание',
+    body: 'Принесите тетрадь', dueAt: '2030-08-10T12:00:00Z', materialIds: ['guide-2'] } as const
+  await assert.rejects(store.run('teacher', { ...create, materialIds: ['other-material'] }), /этой группы/)
+  const created = await store.run('teacher', { ...create, materialIds: [...create.materialIds] })
+  const task = created.homework.find(item => item.title === create.title)!
+  const other = await store.signIn('aliya')
+  assert.ok(!(await store.read('student', other.token)).homework.some(item => item.id === task.id))
+  assert.deepEqual((await store.read('student')).homework.find(item => item.id === task.id)?.materialIds, ['guide-2'])
+
+  const edit = { ...create, id: task.id, expectedRevision: 1, title: 'Новая тема', materialIds: ['guide-2'] }
+  await store.run('teacher', edit)
+  await assert.rejects(store.run('teacher', edit), /обновилось/)
+  const result = { type: 'offline-result', homeworkId: task.id, studentId: 'ayan', feedback: '', score: 0,
+    result: 'incomplete', expectedRevision: 0 } as const
+  await assert.rejects(store.run('student', result), /недоступно/i)
+  await assert.rejects(store.run('manager', result), /недоступно/i)
+  await assert.rejects(store.run('teacher', { ...result, studentId: 'aliya' }), /недоступен/i)
+  await assert.rejects(store.run('teacher', { ...result, score: 101 }), /балл/i)
+  await store.run('teacher', result)
+  await assert.rejects(store.run('teacher', result), /обновился/i)
+  await store.run('teacher', { ...result, expectedRevision: 1, result: 'revise', feedback: 'Добавьте пример.' })
+  await store.run('teacher', { ...result, expectedRevision: 2, result: 'accepted', feedback: 'Проверено.' })
+  for (const role of ['student', 'manager', 'admin'] as const) {
+    const view = await store.read(role)
+    assert.equal(view.submissions.find(item => item.homeworkId === task.id)?.status, 'accepted')
+  }
+  const marked = (await store.read('student')).submissions.find(item => item.homeworkId === task.id)!
+  assert.equal(marked.score, 0)
+  assert.equal(marked.feedback, 'Проверено.')
+  assert.deepEqual(marked.previousAttempts?.map(item => item.status), ['incomplete', 'revise'])
+
+  await assert.rejects(store.run('teacher', { type: 'homework-delete', id: task.id, expectedRevision: 1 }), /обновилось/)
+  await store.run('teacher', { type: 'homework-delete', id: task.id, expectedRevision: 2 })
+  for (const role of ['student', 'teacher', 'manager', 'admin'] as const) {
+    const view = await store.read(role)
+    assert.ok(!view.homework.some(item => item.id === task.id))
+    assert.ok(!view.submissions.some(item => item.homeworkId === task.id))
+  }
+  const director = await store.signIn('aida')
+  const raw = JSON.parse((await store.backup(director.token)).payload)
+  assert.ok(raw.homework.find(item => item.id === task.id).deletedAt)
+  assert.equal(raw.submissions.find(item => item.homeworkId === task.id).feedback, 'Проверено.')
+  await store.close()
+})
+
+test('legacy online content survives and only teacher assessments become diary results', async () => {
+  const name = 'legacy-offline-diary'
+  const store = createCabinetStore(name)
+  await store.read('student')
+  const legacy = await openDB(name, 1)
+  const raw = seedData()
+  const task = raw.homework[0]
+  task.mode = 'online'
+  const stamp = '2026-12-05T10:00:00Z'
+  raw.homeworkDrafts = [{ studentId: 'ayan', homeworkId: task.id, body: 'Черновик', updatedAt: stamp }]
+  raw.submissions.push({
+    id: 'legacy-answer', homeworkId: task.id, studentId: 'ayan', body: 'Последняя версия', status: 'submitted', updatedAt: stamp,
+    previousAttempts: [{ body: 'Первый ответ', status: 'revise', feedback: 'Добавьте пример.', score: 60,
+      updatedAt: stamp, reviewedBy: 'mira', reviewedAt: stamp }],
+  })
+  await legacy.put('workspace', raw, 'data')
+  legacy.close()
+  const before = await store.read('student')
+  assert.equal(homeworkResult(before.submissions[0])?.feedback, 'Добавьте пример.')
+  const forbidden = { type: 'submit', homeworkId: task.id, body: 'Новая версия' } as unknown as Command
+  await assert.rejects(store.run('student', forbidden))
+  await store.run('teacher', { type: 'offline-result', homeworkId: task.id, studentId: 'ayan',
+    expectedRevision: 1, result: 'accepted', feedback: '', score: 100 })
+  const director = await store.signIn('aida')
+  const saved = JSON.parse((await store.backup(director.token)).payload)
+  assert.equal(saved.homeworkDrafts[0].body, 'Черновик')
+  assert.deepEqual(saved.submissions[0].previousAttempts.map(item => item.body), ['Первый ответ', 'Последняя версия'])
+  assert.equal(saved.submissions[0].status, 'accepted')
   await store.close()
 })
 
@@ -180,52 +247,6 @@ test('teacher student records use only their own group history and lose access a
   assert.equal(teacherStudentRecord(teacher(), 'ayan'), undefined)
 })
 
-test('an individual online assignment keeps reviewed attempts and rejects stale reviews', async () => {
-  const store = createCabinetStore('graded-homework')
-  const base = { type: 'homework', groupId: 'evening', title: 'Writing practice', body: 'Write a short reply.',
-    dueAt: '2030-08-10T12:00:00Z' } as const
-  await assert.rejects(store.run('teacher', { ...base, studentId: 'other-student' }), /ученик недоступен/i)
-  await store.run('teacher', { ...base, studentId: 'ayan' })
-  const task = (await store.read('student')).homework.find(item => item.title === base.title)!
-  assert.equal(task.studentId, 'ayan')
-  await store.run('student', { type: 'submit', homeworkId: task.id, body: 'First reply' })
-  const first = (await store.read('teacher')).submissions.find(item => item.homeworkId === task.id)!
-  const review = { type: 'review', submissionId: first.id, result: 'revise', feedback: 'Add an example.',
-    expectedRevision: first.revision } as const
-  await assert.rejects(store.run('teacher', { ...review, score: 101 }), /балл/i)
-  await store.run('teacher', { ...review, score: 55 })
-  await store.run('student', { type: 'submit', homeworkId: task.id, body: 'Second reply' })
-  await assert.rejects(store.run('teacher', { ...review, score: 60 }), /обновился/i)
-  const second = (await store.read('teacher')).submissions.find(item => item.id === first.id)!
-  await store.run('teacher', { ...review, result: 'accepted', score: 0, expectedRevision: second.revision })
-  const saved = (await store.read('student')).submissions.find(item => item.id === first.id)!
-  assert.equal(saved.score, 0)
-  assert.equal(saved.previousAttempts?.[0]?.score, 55)
-  assert.equal(saved.previousAttempts?.[0]?.body, 'First reply')
-  assert.equal(saved.previousAttempts?.[0]?.feedback, 'Add an example.')
-  await store.close()
-})
-
-test('the teacher records an offline result for an eligible student', async () => {
-  const store = createCabinetStore('offline-homework')
-  await store.run('teacher', { type: 'homework', groupId: 'evening', title: 'In class', body: 'Bring your workbook.',
-    dueAt: '2030-08-10T12:00:00Z', mode: 'offline' })
-  const task = (await store.read('student')).homework.find(item => item.title === 'In class')!
-  await assert.rejects(store.run('student', { type: 'submit', homeworkId: task.id, body: 'Paper answer' }), /офлайн/i)
-  const result = { type: 'offline-result', homeworkId: task.id, studentId: 'ayan', result: 'revise',
-    score: 60, feedback: 'Проверьте вывод.', expectedRevision: 0 } as const
-  await assert.rejects(store.run('manager', result), /недоступно/i)
-  await assert.rejects(store.run('teacher', { ...result, studentId: 'other-student' }), /ученик недоступен/i)
-  await store.run('teacher', result)
-  await assert.rejects(store.run('teacher', result), /обновился/i)
-  await store.run('teacher', { ...result, result: 'accepted', score: 85, expectedRevision: 1 })
-  const saved = (await store.read('student')).submissions.find(item => item.homeworkId === task.id)!
-  assert.equal(saved.score, 85)
-  assert.equal(saved.previousAttempts?.[0]?.score, 60)
-  assert.equal(saved.body, '')
-  await store.close()
-})
-
 test('material links and local files persist, can be reused, and reject unsupported inputs', async () => {
   const name = 'material-assets'
   const store = createCabinetStore(name)
@@ -276,30 +297,6 @@ test('lesson plans and teacher notes are private while group topics retain their
   assert.deepEqual((await store.read('teacher')).teacherNotes, [])
   await store.close()
 })
-
-test('quizzes validate the answer key, hide it from students, and grade exactly one complete attempt', async () => {
-  const store = createCabinetStore('auto-graded-quiz')
-  const quiz = [
-    { kind: 'choice', prompt: 'Choose a verb.', choices: ['fast', 'run'], answers: ['run'] },
-    { kind: 'text', prompt: 'Past tense of go?', answers: ['went'] },
-  ] as const
-  const assignment = { type: 'homework', groupId: 'evening', studentId: 'ayan', title: 'Quick check',
-    body: 'Answer both questions.', dueAt: '2030-08-10T12:00:00Z', mode: 'quiz' } as const
-  await assert.rejects(store.run('teacher', { ...assignment, quiz: [ { ...quiz[0], answers: ['walk'] } ] }), /вариант/i)
-  await store.run('teacher', { ...assignment, quiz: [...quiz] })
-  const task = (await store.read('student')).homework.find(item => item.title === assignment.title)!
-  assert.equal(task.quiz?.length, 2)
-  assert.ok(task.quiz?.every(question => !('answers' in question)))
-  await assert.rejects(store.run('student', { type: 'submit', homeworkId: task.id, body: 'run' }), /тест/i)
-  await assert.rejects(store.run('student', { type: 'quiz-submit', homeworkId: task.id, answers: ['run'] }), /все вопросы/i)
-  await store.run('student', { type: 'quiz-submit', homeworkId: task.id, answers: ['fast', ' WENT  '] })
-  const grade = (await store.read('student')).submissions.find(item => item.homeworkId === task.id)
-  assert.equal(grade?.score, 50)
-  assert.deepEqual(grade?.quizResult, [false, true])
-  await assert.rejects(store.run('student', { type: 'quiz-submit', homeworkId: task.id, answers: ['run', 'went'] }), /уже сдан/i)
-  await store.close()
-})
-
 
 test('a manager sends group and branch announcements without crossing branch boundaries', async () => {
   const store = createCabinetStore('manager-announcements')

@@ -1,3 +1,4 @@
+import { homeworkResults } from './homework-results.ts'
 import { localDay, shiftDay } from './billing.ts'
 import type { View } from './model.ts'
 import { effectiveTeacher, lessonDuration } from './schedule-policy.ts'
@@ -26,10 +27,9 @@ export function branchReport(data: View, from: string, to: string) {
   const lessonMap = new Map(lessons.filter(lesson => lesson.status !== 'cancelled').map(lesson => [lesson.id, lesson]))
   const marks = data.attendance.filter(mark => lessonMap.has(mark.lessonId))
   const taskGroup = new Map(data.homework.map(task => [task.id, task.groupId]))
-  const reviewed = data.submissions.filter(answer => answer.status !== 'submitted' && inRange(answer.reviewedAt ?? answer.updatedAt))
+  const reviewed = homeworkResults(data.submissions).filter(answer => taskGroup.has(answer.homeworkId) && inRange(answer.reviewedAt ?? answer.updatedAt))
   const accepted = reviewed.filter(answer => answer.status === 'accepted')
-  const manualReviews = data.submissions.flatMap(answer => [...(answer.previousAttempts ?? []), answer])
-    .filter(answer => answer.reviewedBy && inRange(answer.reviewedAt ?? answer.updatedAt))
+  const manualReviews = reviewed
   const groupMap = new Map(data.groups.map(group => [group.id, group]))
   const groups = data.groups.map(group => {
     const groupMarks = marks.filter(mark => lessonMap.get(mark.lessonId)?.groupId === group.id)

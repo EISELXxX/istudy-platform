@@ -1,12 +1,8 @@
+import { homeworkResults } from './homework-results.ts'
 import { dateOnly, localDay, shiftDay } from './billing.ts'
 import type { Lesson, View } from './model.ts'
 
-export const homeworkFilters = {
-  all: 'Все задания',
-  todo: 'К выполнению',
-  review: 'На проверке',
-  done: 'Принято',
-} as const
+export const homeworkFilters = { all: 'Все задания', upcoming: 'Предстоящие', past: 'Прошедшие' } as const
 
 export type HomeworkFilter = keyof typeof homeworkFilters
 
@@ -15,14 +11,15 @@ export function homeworkFilter(value: string | null): HomeworkFilter {
 }
 
 export function studentHomework(data: Pick<View, 'homework' | 'submissions'>, filter: HomeworkFilter, linked: string | null, now = Date.now()) {
-  const answers = new Map(data.submissions.map(answer => [answer.homeworkId, answer]))
-  return data.homework.map(task => {
+  const answers = new Map(homeworkResults(data.submissions)
+    .map(answer => [answer.homeworkId, answer]))
+  return data.homework.filter(task => !task.deletedAt).map(task => {
     const answer = answers.get(task.id)
-    const state = answer?.status === 'submitted' ? 'review' : answer?.status === 'accepted' ? 'done' : 'todo'
-    return { task, answer, state, overdue: state === 'todo' && Date.parse(task.dueAt) < now }
-  }).filter(item => filter === 'all' || item.state === filter || item.task.id === linked)
-    .sort((left, right) => Number(right.answer?.status === 'revise') - Number(left.answer?.status === 'revise')
-      || Date.parse(left.task.dueAt) - Date.parse(right.task.dueAt))
+    const past = Date.parse(task.dueAt) < now
+    return { task, answer, past, overdue: past && !answer }
+  }).filter(item => filter === 'all' || (filter === 'past') === item.past || item.task.id === linked)
+    .sort((left, right) => Number(left.past) - Number(right.past)
+      || (left.past ? -1 : 1) * left.task.dueAt.localeCompare(right.task.dueAt))
 }
 
 export function studentWeek(lessons: readonly Lesson[], requested: string | null, now = Date.now()) {

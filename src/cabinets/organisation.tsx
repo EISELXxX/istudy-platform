@@ -1,3 +1,4 @@
+import { homeworkResults } from './homework-results'
 import { Link, useSearchParams } from 'react-router'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { CertificatePreview, StudentCertificates } from './Certificates'
@@ -81,7 +82,8 @@ export function GroupsPage({ data, run }: { data: View; run: Run }) {
 function TeacherStudentProfile({ data, run, record }: {
   data: View; run: Run; record: NonNullable<ReturnType<typeof teacherStudentRecord>>
 }) {
-  const { student, enrollments, attendance, submissions } = record
+  const { student, enrollments, attendance } = record
+  const submissions = homeworkResults(record.submissions)
   const note = data.teacherNotes?.find(item => item.studentId === student.id)
   return <>
     <Panel title={student.name}>

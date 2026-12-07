@@ -53,8 +53,8 @@ export function projectView(data: Data, role: Role, token?: string): View {
       sessions: (sessions ?? []).filter(item => Date.parse(item.expiresAt) > Date.now()).map(({ token: secret, ...item }) => item),
       lessons: data.lessons.map(({ teacherPlan, ...lesson }) => lesson),
       materials: data.materials.map(({ files, ...material }) => material),
-      homework: data.homework.map(task => task.quiz ? { ...task, quiz: task.quiz.map(({ answers, ...question }) => question) } : task),
-      submissions: data.submissions.map(({ quizResponses, feedback, ...answer }) => ({
+      homework: data.homework.filter(task => !task.deletedAt).map(task => task.quiz ? { ...task, quiz: task.quiz.map(({ answers, ...question }) => question) } : task),
+      submissions: data.submissions.filter(answer => data.homework.some(task => task.id === answer.homeworkId && !task.deletedAt)).map(({ quizResponses, feedback, ...answer }) => ({
         ...answer, body: '', previousAttempts: answer.previousAttempts?.map(({ quizResponses, feedback, ...attempt }) => ({ ...attempt, body: '' })),
       })),
     }
@@ -65,7 +65,7 @@ export function projectView(data: Data, role: Role, token?: string): View {
     && (actor.role !== 'student' || entry.studentId === actor.id))
   const activeStudents = new Set(enrollments.filter(entry => !entry.endedAt).map(entry => entry.studentId))
   const teachers = new Set(groups.map(group => group.teacherId))
-  const homework = data.homework.filter(item => groupIds.has(item.groupId) && (actor.role !== 'student' || isHomeworkRecipient(item, actor.id)))
+  const homework = data.homework.filter(item => !item.deletedAt && groupIds.has(item.groupId) && (actor.role !== 'student' || isHomeworkRecipient(item, actor.id)))
   const homeworkIds = new Set(homework.map(item => item.id))
   const lessons = data.lessons.filter(item => canSeeLesson(data, actor, item))
   const lessonIds = new Set(lessons.filter(item => actor.role !== 'teacher' || groupIds.has(item.groupId)).map(item => item.id))
@@ -95,8 +95,6 @@ export function projectView(data: Data, role: Role, token?: string): View {
       .map(lesson => [lesson.id, attendanceRoster(data, lesson)])) : undefined,
     materialBookmarks: actor.role === 'student' ? (data.materialBookmarks ?? [])
       .filter(item => item.studentId === actor.id && materialIds.has(item.materialId)) : undefined,
-    homeworkDrafts: actor.role === 'student' ? (data.homeworkDrafts ?? [])
-      .filter(item => item.studentId === actor.id && homeworkIds.has(item.homeworkId)) : undefined,
     dataRequests: actor.role === 'student' ? data.dataRequests?.filter(item => item.studentId === actor.id) : undefined,
     leads: actor.role === 'manager' ? (data.leads ?? []).filter(lead => lead.branchId === actor.branchId) : [],
     billingPeriods,
@@ -149,7 +147,7 @@ export function teacherStudentRecord(data: View, studentId: string) {
 
   const groupIds = new Set(enrollments.map(entry => entry.groupId))
   const lessonIds = new Set(data.lessons.filter(lesson => groupIds.has(lesson.groupId)).map(lesson => lesson.id))
-  const homeworkIds = new Set(data.homework.filter(task => groupIds.has(task.groupId)).map(task => task.id))
+  const homeworkIds = new Set(data.homework.filter(task => !task.deletedAt && groupIds.has(task.groupId)).map(task => task.id))
   return {
     student,
     enrollments: enrollments.sort((a, b) => b.startedAt.localeCompare(a.startedAt)),

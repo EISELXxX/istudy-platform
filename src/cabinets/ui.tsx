@@ -15,7 +15,7 @@ export const groupOptions = (data: View): Option[] => data.groups.map(group => [
 export const valueOf = (data: FormData, key: string) => String(data.get(key) ?? '')
 export const upcoming = (data: View) => data.lessons.filter(lesson => lesson.status === 'scheduled' && Date.parse(lesson.startsAt) >= Date.now()).sort((a, b) => a.startsAt.localeCompare(b.startsAt))
 export const lessonStatuses = { draft: 'Черновик', scheduled: 'Запланировано', completed: 'Завершено', cancelled: 'Отменено' } as const
-export const submissionStatuses = { submitted: 'На проверке', revise: 'Нужна доработка', accepted: 'Принято' } as const
+export const submissionStatuses = { submitted: 'Задано', revise: 'Требуется доработка', accepted: 'Выполнено', incomplete: 'Не выполнено' } as const
 
 export function Panel({ title, children }: { title: string; children: ReactNode }) {
   return <section className="cab-panel"><h2>{title}</h2>{children}</section>

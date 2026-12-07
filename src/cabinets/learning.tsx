@@ -1,6 +1,7 @@
+import { homeworkResults } from './homework-results'
 import { useEffect, useId, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
-import { answerPath, AttemptHistory, OfflineResults, ReviewAnswer, ReviewFeedback, ReviewQueue, Status } from './HomeworkReview'
+import { OfflineResults, ReviewFeedback } from './HomeworkReview'
 import { groupStudents } from './access'
 import { defaultNotifications } from './campus-settings'
 import { repeatedAbsences } from './branch-reports'
@@ -8,10 +9,9 @@ import { dayLabel, localDay, moneyLabel, periodBalance, shiftDay } from './billi
 import { effectiveTeacher, lessonDuration } from './schedule-policy'
 import { homeworkFilter, homeworkFilters, studentHomework, studentWeek } from './student-learning'
 import { RoomDirectory, ScheduleFilters } from './ManagerSchedule'
-import { QuizBuilder, QuizSubmission, newQuizQuestion, type QuizDraft, draftQuestions, quizFromDraft } from './QuizHomework'
 import { MaterialResources, Practice } from './materials'
 export { Library } from './materials'
-import { attendanceStatuses, homeworkModes, isAttendanceMark, type HomeworkMode, type Lesson, type LessonStatus, type Material, type View } from './model'
+import { attendanceStatuses, isAttendanceMark, type Lesson, type LessonStatus, type Material, type View } from './model'
 import { ActionForm, Empty, Panel, SelectField, TextField, formatDate, groupName, groupOptions, inputDate, lessonStatuses, localDate, submissionStatuses, upcoming, userName, valueOf, type Run } from './ui'
 import './student-learning.css'
 
@@ -164,7 +164,7 @@ function LessonDetails({ lesson, data, run }: { lesson: Lesson; data: View; run:
 
 function LessonSelect({ data, groupId, initial }: { data: View; groupId: string; initial?: string }) {
   return <SelectField key={groupId} name="lesson" label="Привязать к занятию" optional="Без привязки"
-    options={data.lessons.filter(item => item.groupId === groupId && (item.status === 'scheduled' || item.status === 'completed')).map(item => [item.id, item.title])} initial={initial} />
+    options={data.lessons.filter(item => item.groupId === groupId && (item.id === initial || item.status === 'scheduled' || item.status === 'completed')).map(item => [item.id, item.title])} initial={initial} />
 }
 
 function MaterialItem({ data, material, run }: { data: View; material: Material; run: Run }) {
@@ -183,126 +183,124 @@ function MaterialItem({ data, material, run }: { data: View; material: Material;
 }
 
 export function HomeworkPage({ data, run }: { data: View; run: Run }) {
-  return data.actor.role === 'student' ? <StudentHomework data={data} run={run} /> : <StaffHomework data={data} run={run} />
+  return data.actor.role === 'student' ? <StudentHomework data={data} /> : <StaffHomework data={data} run={run} />
 }
 
-function StudentHomework({ data, run }: { data: View; run: Run }) {
+function HomeworkContent({ task, data }: { task: View['homework'][number]; data: View }) {
+  const materials = (task.materialIds ?? []).flatMap(id => data.materials.filter(item => item.id === id))
+  return <>
+    <p className="cab-text">{task.body}</p>
+    {task.quiz?.length ? <ol className="staff-list" aria-label="Вопросы для очной работы">{task.quiz.map((question, index) => <li key={index}>
+      <p>{question.prompt}</p>
+      {question.choices?.length ? <ul>{question.choices.map(choice => <li key={choice}>{choice}</li>)}</ul> : null}
+    </li>)}</ol> : null}
+    {materials.length > 0 && <><h3>Учебные материалы</h3><ul className="staff-list">{materials.map(item =>
+      <li key={item.id}><Link className="text-link" to={'/cabinet/' + data.actor.role + '/library/' + encodeURIComponent(item.id)}>{item.title}</Link></li>)}</ul></>}
+    {materials.length < (task.materialIds?.length ?? 0) && <Empty>Часть прикреплённых материалов сейчас недоступна.</Empty>}
+  </>
+}
+
+function StudentHomework({ data }: { data: View }) {
   const [params, setParams] = useSearchParams()
   const filter = homeworkFilter(params.get('status'))
   const taskId = params.get('task')
   useOpenRow('homework-', taskId)
   const assignments = studentHomework(data, filter, taskId)
-
   return <Panel title="Мои задания">
-    <label className="cab-field student-task-filter">Статус задания
-      <select value={filter} onChange={event => {
-        const next = homeworkFilter(event.target.value)
-        setParams(next === 'all' ? {} : { status: next })
-      }}>
+    <p className="cab-muted">Выполните работу к указанному сроку и покажите её преподавателю на занятии.</p>
+    <label className="cab-field student-task-filter">Период
+      <select value={filter} onChange={event => setParams(event.target.value === 'all' ? {} : { status: event.target.value })}>
         {Object.entries(homeworkFilters).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>
     </label>
     {taskId && !assignments.some(item => item.task.id === taskId) && <Empty>Задание по этой ссылке недоступно.</Empty>}
-    {assignments.length ? assignments.map(({ task, answer, state, overdue }) => {
-      const draft = data.homeworkDrafts?.find(item => item.homeworkId === task.id)
-      const runForTask: Run = command => {
-        if (task.id !== taskId && filter !== 'all' && command.type !== 'homework-draft') {
-          setParams({ status: filter, task: task.id }, { replace: true })
-        }
-        return run(command)
-      }
-      return <details className="cab-item" key={task.id} id={'homework-' + task.id}>
-        <summary><strong>{task.title}</strong>
-          <span>{homeworkModes[task.mode ?? 'online']} · {answer ? submissionStatuses[answer.status] : 'К выполнению'}
-            {task.id === taskId && filter !== 'all' && filter !== state && ' · По ссылке'}</span>
-          <span className={overdue ? 'student-task-overdue' : undefined}>
-            {overdue ? 'Просрочено · срок ' : 'Срок '}<time dateTime={task.dueAt}>{formatDate(task.dueAt)}</time>
-          </span>
-        </summary>
-        <div className="cab-detail">
-          <p className="cab-text">{task.body}</p>
-          {answer && <><ReviewFeedback answer={answer} /><AttemptHistory answer={answer} /></>}
-          {task.mode === 'quiz' ? <QuizSubmission task={task} answer={answer} run={runForTask} />
-            : task.mode === 'offline' ? <p className="cab-muted">{answer?.status === 'accepted'
-              ? 'Очная работа принята.' : 'Сдайте работу преподавателю очно. Результат появится здесь.'}</p>
-              : answer?.status === 'accepted' ? <p className="cab-text">Принятый ответ · {answer.body}</p>
-                : <ActionForm run={runForTask} button={answer ? 'Обновить ответ' : 'Отправить ответ'} command={(form, _id, submitter) => ({
-                  type: submitter?.value === 'draft' ? 'homework-draft' : 'submit', homeworkId: task.id, body: valueOf(form, 'answer'),
-                })}>
-                  <TextField name="answer" label="Текст ответа" initial={draft?.body ?? answer?.body} multiline />
-                  <div className="student-answer-draft">
-                    <button className="button button-outline" type="submit" value="draft" formNoValidate>Сохранить черновик</button>
-                    {draft && <small className="cab-muted">Черновик сохранён · {formatDate(draft.updatedAt)}</small>}
-                  </div>
-                </ActionForm>}
-        </div>
-      </details>
-    }) : !taskId && <Empty>{filter === 'all' ? 'Заданий пока нет.' : 'Заданий с этим статусом пока нет.'}</Empty>}
+    {assignments.map(({ task, answer, overdue }) => <details className="cab-item" key={task.id} id={'homework-' + task.id}>
+      <summary><strong>{task.title}</strong><span>{submissionStatuses[answer?.status ?? 'submitted']}</span>
+        <span className={overdue ? 'student-task-overdue' : undefined}>
+          {overdue ? 'Срок прошёл · ' : 'До '}<time dateTime={task.dueAt}>{formatDate(task.dueAt)}</time>
+        </span>
+      </summary>
+      <div className="cab-detail"><HomeworkContent task={task} data={data} />
+        {answer && <ReviewFeedback answer={answer} />}
+      </div>
+    </details>)}
+    {!assignments.length && !taskId && <Empty>Заданий за этот период нет.</Empty>}
   </Panel>
 }
 
 function StaffHomework({ data, run }: { data: View; run: Run }) {
   const [params] = useSearchParams()
-  const draft = data.actor.role === 'teacher' ? data.homework.find(item => item.id === params.get('template') && item.authorId === data.actor.id) : undefined
-  const assignmentKey = draft?.id ?? 'new'
-  const taskId = params.get('task')
+  const [deletedTitle, setDeletedTitle] = useState('')
+  const template = data.homework.find(item => item.id === params.get('template') && item.authorId === data.actor.id)
+  const taskId = params.get('task') ?? data.submissions.find(item => item.id === params.get('answer'))?.homeworkId ?? null
   useOpenRow('homework-', taskId)
-  const answerId = params.get('answer')
-  const teacher = data.actor.role === 'teacher'
-  useOpenRow('homework-form-', teacher ? params.get('new') : null, assignmentKey)
-  if (teacher && answerId) return <ReviewAnswer key={answerId} data={data} run={run} answerId={answerId} />
+  const assignmentKey = template?.id ?? 'new'
+  useOpenRow('homework-form-', params.get('new'), assignmentKey)
   return <>
-    {teacher && <ReviewQueue data={data} />}
-    {teacher && data.groups.length > 0 && <details id="homework-form-1" className="staff-creation"><summary>Назначить домашнее задание</summary>
-      <HomeworkEditor key={assignmentKey} data={data} run={run} draft={draft} />
+    {data.groups.length > 0 && <details id="homework-form-1" className="staff-creation"><summary>Назначить домашнее задание</summary>
+      <HomeworkEditor key={assignmentKey} data={data} run={run} template={template} />
     </details>}
     <Panel title="Назначенные задания">
-      {data.homework.length ? data.homework.map(task => {
-        const submissions = data.submissions.filter(answer => answer.homeworkId === task.id)
-        return <details className="cab-item" key={task.id} id={'homework-' + task.id}>
-          <summary><strong>{task.title}</strong> <span>До {formatDate(task.dueAt)} · {groupName(data, task.groupId)}</span></summary>
-          <div className="cab-detail">
-            <p className="cab-text">{task.body}</p>
-            {teacher && <p className="cab-muted">{task.studentId ? 'Для ученика · ' + userName(data, task.studentId) : 'Для всей группы'} · {homeworkModes[task.mode ?? 'online']}</p>}
-            {teacher && task.authorId === data.actor.id && <Link className="text-link" to={'?new=1&template=' + encodeURIComponent(task.id)}>Использовать как шаблон</Link>}
-            {task.mode === 'offline' ? <OfflineResults data={data} task={task} run={run} /> : submissions.length ? <ul className="review-list">{submissions.map(answer => <li key={answer.id}>
-              <Link to={answerPath(answer.id)}><strong>{userName(data, answer.studentId)}</strong><Status status={answer.status} /></Link>
-            </li>)}</ul> : <Empty>Ответов пока нет.</Empty>}
-          </div>
-        </details>
-      }) : <Empty>Заданий пока нет.</Empty>}
+      {deletedTitle && <p className="cab-success" role="status">Задание «{deletedTitle}» удалено.</p>}
+      {data.homework.length ? data.homework.map(task => <details className="cab-item" key={task.id} id={'homework-' + task.id}>
+        <summary><strong>{task.title}</strong><span>До {formatDate(task.dueAt)} · {groupName(data, task.groupId)}</span></summary>
+        <div className="cab-detail">
+          <HomeworkContent task={task} data={data} />
+          <p className="cab-muted">{task.studentId ? 'Для ученика · ' + userName(data, task.studentId) : 'Для всей группы'}</p>
+          {task.authorId === data.actor.id && <>
+            <Link className="text-link" to={'?new=1&template=' + encodeURIComponent(task.id)}>Использовать как шаблон</Link>
+            <details className="cab-item"><summary>Редактировать задание</summary>
+              <HomeworkEditor data={data} run={run} task={task} />
+            </details>
+            <details className="cab-item"><summary>Удалить задание</summary>
+              <ActionForm run={run} button="Подтвердить удаление" onSaved={() => setDeletedTitle(task.title)}
+                command={() => ({ type: 'homework-delete', id: task.id, expectedRevision: task.revision ?? 1 })}>
+                <p>Задание исчезнет из дневника. Его записи сохранятся в резервных копиях.</p>
+              </ActionForm>
+            </details>
+          </>}
+          <OfflineResults data={data} task={task} run={run} />
+        </div>
+      </details>) : <Empty>Заданий пока нет.</Empty>}
     </Panel>
   </>
 }
 
-function HomeworkEditor({ data, run, draft }: { data: View; run: Run; draft?: View['homework'][number] }) {
-  const [group, setGroup] = useState(draft?.groupId ?? data.groups[0]?.id ?? '')
-  const [mode, setMode] = useState<HomeworkMode>(draft?.mode ?? 'online')
-  const [questions, setQuestions] = useState<QuizDraft[]>(() => draftQuestions(draft?.quiz))
-  const modeId = useId()
-  return <ActionForm run={run} clear button="Назначить задание" onSaved={() => { setMode('online'); setQuestions([newQuizQuestion()]) }}
+function HomeworkEditor({ data, run, task, template }: { data: View; run: Run; task?: View['homework'][number]; template?: View['homework'][number] }) {
+  const [savedRevision, setSavedRevision] = useState<number>()
+  const revision = task?.revision ?? 1
+  const initial = task ?? template
+  const [group, setGroup] = useState(initial?.groupId ?? data.groups[0]?.id ?? '')
+  const materials = data.materials.filter(item => item.groupId === group && (!item.lessonId
+    || data.lessons.some(lesson => lesson.id === item.lessonId && lesson.status !== 'cancelled' && lesson.status !== 'draft')
+    || task?.materialIds?.includes(item.id)))
+  return <>
+    {task && savedRevision === revision && <p className="cab-success" role="status">Задание обновлено.</p>}
+    <ActionForm key={revision} run={run} clear={!task} onSaved={() => { if (task) setSavedRevision(revision + 1) }}
+      button={task ? 'Сохранить задание' : 'Назначить задание'}
     command={form => ({
-    type: 'homework', groupId: group, studentId: valueOf(form, 'recipient') || undefined,
-    mode, quiz: mode === 'quiz' ? quizFromDraft(questions) : undefined, title: valueOf(form, 'title'), body: valueOf(form, 'body'),
-    dueAt: inputDate(valueOf(form, 'due')), lessonId: valueOf(form, 'lesson') || undefined,
-  })}>
-    <label className="cab-field">Группа<select value={group} onChange={event => setGroup(event.target.value)} required>
-      {data.groups.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
-    </select></label>
-    <SelectField key={group} name="recipient" label="Получатель" optional="Вся группа"
-      options={groupStudents(data, group).map(student => [student.id, student.name])} />
-    <div className="cab-field">
-      <label htmlFor={modeId}>Формат сдачи</label>
-      <select id={modeId} value={mode} onChange={event => setMode(event.target.value as HomeworkMode)}>
-        {Object.entries(homeworkModes).map(([value, title]) => <option key={value} value={value}>{title}</option>)}
-      </select>
-    </div>
-    <TextField name="title" label="Название задания" initial={draft?.title} />
-    <TextField name="body" label="Условие задания" initial={draft?.body} multiline />
-    <TextField name="due" label="Срок сдачи (Казахстан)" type="datetime-local" />
-    <LessonSelect data={data} groupId={group} />
-    {mode === 'quiz' && <QuizBuilder questions={questions} onChange={setQuestions} />}
-  </ActionForm>
+      type: 'homework', groupId: group, id: task?.id, expectedRevision: task ? task.revision ?? 1 : undefined,
+      studentId: valueOf(form, 'recipient') || undefined, materialIds: form.getAll('materials').map(String),
+      title: valueOf(form, 'title'), body: valueOf(form, 'body'),
+      dueAt: inputDate(valueOf(form, 'due')), lessonId: valueOf(form, 'lesson') || undefined,
+    })}>
+    {!task && <>
+      <label className="cab-field">Группа<select value={group} onChange={event => setGroup(event.target.value)} required>
+        {data.groups.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+      </select></label>
+      <SelectField key={group} name="recipient" label="Получатель" optional="Вся группа"
+        options={groupStudents(data, group).map(student => [student.id, student.name])} />
+    </>}
+    <TextField name="title" label="Тема задания" initial={initial?.title} />
+    <TextField name="body" label="Инструкции" initial={initial?.body} multiline />
+    <TextField name="due" label="Срок выполнения (Казахстан)" type="datetime-local" initial={task && localDate(task.dueAt)} />
+    <LessonSelect data={data} groupId={group} initial={task?.lessonId} />
+    {materials.length > 0 && <fieldset className="quiz-question director-checks" key={group}><legend>Учебные материалы</legend>
+      {materials.map(item => <label key={item.id}>
+        <input type="checkbox" name="materials" value={item.id} defaultChecked={initial?.materialIds?.includes(item.id)} /> {item.title}
+      </label>)}
+    </fieldset>}
+  </ActionForm></>
 }
 
 export function AttendancePage({ data, run }: { data: View; run: Run }) {
@@ -413,12 +411,25 @@ function StudentReminders({ data }: { data: View }) {
   const next = policy.lessons ? upcoming(data).filter(lesson => localDay(lesson.startsAt) <= through) : []
   const payments = policy.billing ? (data.billingPeriods ?? []).filter(period => period.dueOn <= through)
     .map(period => ({ period, ...periodBalance(period, data.payments ?? [], today) })).filter(item => item.balance > 0) : []
-  if (!next.length && !payments.length) return null
+  const assignments = studentHomework(data, 'upcoming', null).filter(({ task, answer }) =>
+    (!answer || answer.status === 'revise') && localDay(task.dueAt) <= through)
+  const tasks = new Map(data.homework.map(task => [task.id, task]))
+  const results = homeworkResults(data.submissions)
+    .filter(item => localDay(item.reviewedAt ?? item.updatedAt) >= shiftDay(today, -6))
+    .sort((a, b) => (b.reviewedAt ?? b.updatedAt).localeCompare(a.reviewedAt ?? a.updatedAt))
+    .slice(0, 5)
+  if (!next.length && !payments.length && !assignments.length && !results.length) return null
   return <Panel title="Напоминания">
     <ul className="org-lines">
       {next.map(lesson => <li key={lesson.id}><div>
         <Link className="org-link" to={'/cabinet/student/schedule?lesson=' + encodeURIComponent(lesson.id)}>{lesson.title}</Link>
         <small>{policy.lessonLabel} · {formatDate(lesson.startsAt)}</small></div></li>)}
+      {assignments.map(({ task }) => <li key={task.id}><div>
+        <Link className="org-link" to={'/cabinet/student/homework?task=' + encodeURIComponent(task.id)}>{task.title}</Link>
+        <small>Домашнее задание · до {formatDate(task.dueAt)}</small></div></li>)}
+      {results.map(item => <li key={item.id}><div>
+        <Link className="org-link" to={'/cabinet/student/homework?task=' + encodeURIComponent(item.homeworkId)}>{tasks.get(item.homeworkId)?.title}</Link>
+        <small>Результат проверки · {submissionStatuses[item.status]}</small></div></li>)}
       {payments.map(({ period, status, balance }) => <li key={period.id}><div>
         <Link className="org-link" to="/cabinet/student/profile">{status === 'overdue' ? policy.overdueLabel : policy.dueLabel}</Link>
         <small>До {dayLabel(period.dueOn)}</small></div><strong>{moneyLabel(balance)}</strong></li>)}

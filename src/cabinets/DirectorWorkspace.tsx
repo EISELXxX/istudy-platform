@@ -1,3 +1,4 @@
+import { homeworkResults } from './homework-results'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { roleContent, roles, type Role } from '../roles'
@@ -51,6 +52,7 @@ function DirectorHome({ data }: { data: View }) {
         <div><dt>Филиалы</dt><dd>{data.branches.length}</dd></div>
         <div><dt>Учебные группы</dt><dd>{data.groups.length}</dd></div>
         <div><dt>Активные ученики</dt><dd>{active.length}</dd></div>
+        <div><dt><Link to="/cabinet/admin/analytics">Проверено домашних работ</Link></dt><dd>{homeworkResults(data.submissions).length}</dd></div>
         <div><dt>Просрочено к оплате</dt><dd>{moneyLabel(debt)}</dd></div>
       </dl>
     </Panel>
@@ -159,7 +161,7 @@ const actionLabels: Record<string, string> = {
   'admin-privacy-export': 'Подготовлена копия данных ученика',
   'admin-revoke': 'Завершён демосеанс', student: 'Обновлён профиль ученика', group: 'Обновлена группа',
   lesson: 'Сохранено занятие', room: 'Обновлена аудитория', attendance: 'Отмечена посещаемость', material: 'Сохранён материал',
-  homework: 'Назначено задание', review: 'Проверена работа', 'offline-result': 'Записан результат очной работы',
+  homework: 'Сохранено задание', 'homework-delete': 'Удалено задание', review: 'Проверена работа', 'offline-result': 'Записан результат очной работы',
   announce: 'Объявление', announcement: 'Опубликовано объявление', coin: 'Операция iCoins', redeem: 'Обмен награды',
   reward: 'Изменён каталог наград', lead: 'Обновлена заявка', 'lead-enroll': 'Зачислен ученик',
   'billing-period': 'Изменён учебный период', 'billing-payment': 'Записана оплата',
