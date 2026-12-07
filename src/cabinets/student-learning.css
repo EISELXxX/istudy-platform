@@ -1,15 +1,23 @@
-.student-week-nav, .student-answer-draft {
+.student-week-nav {
+  display: grid;
+  grid-template-columns: 44px minmax(0, max-content) 44px;
+  justify-content: start;
+  gap: .45rem;
+}
+
+.student-week-nav .button {
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding-inline: .55rem;
+  justify-content: center;
+  text-align: center;
+}
+
+.student-answer-draft {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: .5rem .8rem;
-}
-
-.student-week-nav .student-week-step {
-  min-inline-size: 44px;
-  min-block-size: 44px;
-  padding-inline: .55rem;
-  justify-content: center;
 }
 
 .student-week-list > li {
