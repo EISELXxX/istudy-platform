@@ -125,7 +125,7 @@ function Login({ signIn, notice }: { signIn: (userId: string) => Promise<void>; 
               <select aria-label="Демопрофиль" required value={selected} onChange={event => setSelected(event.target.value)}>
                 <option value="">Выберите профиль</option>
                 {profiles.map(account => <option key={account.id} value={account.id}>
-                  {account.name} · {roleContent[account.role].label} · {account.branch}
+                  {account.name} · {account.teachingFocus ?? roleContent[account.role].label} · {account.branch}
                 </option>)}
               </select>
             </label>

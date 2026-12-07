@@ -12,6 +12,7 @@ export const demoCoinRules = { homeworkAward: 10, attendanceAward: 5 }
 
 export type Category = typeof categories[number]
 export type Level = typeof levels[number]
+export type TeachingFocus = 'Speaking' | 'Reading / Listening' | 'Writing / Grammar'
 export const studentStatuses = { active: 'Учится', paused: 'На паузе', archived: 'В архиве' } as const
 export type StudentStatus = keyof typeof studentStatuses
 export type LessonStatus = 'draft' | 'scheduled' | 'completed' | 'cancelled'
@@ -37,9 +38,11 @@ export interface User {
   status?: StudentStatus
   overviewMaterials?: 3 | 7
   disabled?: boolean
+  teachingFocus?: TeachingFocus
 }
 
-export interface Group { id: string; title: string; branchId: string; courseId: string; level: Level; teacherId: string }
+export interface Group { id: string; title: string; branchId: string; courseId: string; level: Level; teacherId: string; coTeacherIds?: string[] }
+export const groupTeacherIds = (group: Group) => [...new Set([group.teacherId, ...(group.coTeacherIds ?? [])])]
 export const archiveReasons = { completed: 'Завершил курс', withdrawn: 'Прекратил обучение' } as const
 export type ArchiveReason = keyof typeof archiveReasons
 export interface CourseCompletion { studentName: string; groupTitle: string; courseTitle: string }
@@ -52,7 +55,7 @@ export interface Certificate extends CourseCompletion {
 export interface Room { id: string; branchId: string; title: string; capacity: number }
 export interface Lesson {
   id: string; groupId: string; title: string; body: string; startsAt: string; status: LessonStatus
-  cancellationReason?: string; teacherPlan?: string; durationMinutes?: number; roomId?: string; substituteId?: string; teacherAtTime?: string
+  cancellationReason?: string; teacherPlan?: string; durationMinutes?: number; roomId?: string; substituteId?: string; teacherAtTime?: string; instructorId?: string
 }
 export interface MaterialFile { id: string; name: string; blob: Blob }
 export interface Material { id: string; groupId: string; authorId: string; title: string; body: string; category: Category; publishedAt: string; sourceId?: string; sourceRevision?: string; lessonId?: string; practice?: 'not-given'; resourceUrl?: string; files?: MaterialFile[] }
@@ -141,6 +144,7 @@ export interface Data {
   announcements: Announcement[]
   attempts: Attempt[]
   activity: Activity[]
+  campusRosterVersion?: 1
   teacherNotes?: TeacherNote[]
   groupTopics?: GroupTopic[]
   leads?: Lead[]

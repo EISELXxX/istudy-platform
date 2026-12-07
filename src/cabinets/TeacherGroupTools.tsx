@@ -1,4 +1,4 @@
-import { wasPresent } from './model'
+import { groupTeacherIds, wasPresent } from './model'
 import { homeworkResults } from './homework-results'
 import { Link } from 'react-router'
 import { groupStudents, isHomeworkRecipient } from './access'
@@ -8,7 +8,7 @@ import { ActionForm, Empty, Panel, SelectField, TextField, valueOf, type Run } f
 const topics: Record<TopicStatus, string> = { planned: 'Предстоит', covered: 'Пройдено' }
 
 export function TeacherGroupTools({ data, run, groupId }: { data: View; run: Run; groupId: string }) {
-  const group = data.groups.find(item => item.id === groupId && item.teacherId === data.actor.id)
+  const group = data.groups.find(item => item.id === groupId && groupTeacherIds(item).includes(data.actor.id))
   const back = <Link className="text-link" to={'/cabinet/teacher/groups' + (group ? '?group=' + encodeURIComponent(group.id) : '')}>← К группе</Link>
   if (!group || data.actor.role !== 'teacher') return <>{back}<Panel title="Группа недоступна"><Empty>Выберите назначенную вам группу.</Empty></Panel></>
   const program = data.groupTopics?.filter(item => item.groupId === group.id) ?? []

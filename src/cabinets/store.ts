@@ -1,3 +1,4 @@
+import { addCampusRosters } from './campus-roster.ts'
 import { openDB, type DBSchema } from 'idb'
 import type { Role } from '../roles.ts'
 import { publicContent } from './campus-settings.ts'
@@ -36,12 +37,26 @@ function initialised(data: Data | undefined) {
   return data
 }
 
-export function createCabinetStore(name = 'istudy-cabinets') {
+export function createCabinetStore(name = 'istudy-cabinets', expanded = false) {
   let connection: ReturnType<typeof openDB<DemoDatabase>> | undefined
 
   function connect() {
     connection ??= openDB<DemoDatabase>(name, 1, {
-      upgrade(db) { db.createObjectStore('workspace').add(seedData(), 'data') },
+      upgrade(db) { db.createObjectStore('workspace').add(seedData(new Date(), expanded), 'data') },
+    }).then(async db => {
+      if (!expanded) return db
+      const transaction = db.transaction('workspace', 'readwrite')
+      const completed = transaction.done
+      try {
+        const data = initialised(await transaction.store.get('data'))
+        if (addCampusRosters(data)) await transaction.store.put(data, 'data')
+        await completed
+        return db
+      } catch (error) {
+        await completed.catch(() => undefined)
+        db.close()
+        throw error
+      }
     }).catch((error: unknown) => {
       connection = undefined
       throw error
@@ -79,6 +94,7 @@ export function createCabinetStore(name = 'istudy-cabinets') {
       return data.users.filter(user => !user.disabled).map(user => ({
         id: user.id, name: user.name, role: user.role,
         branch: user.role === 'admin' ? 'Все филиалы' : data.branches.find(branch => branch.id === user.branchId)?.title,
+        teachingFocus: user.teachingFocus,
       }))
     },
     signIn(userId: string, previousToken?: string) {
@@ -132,7 +148,7 @@ export function createCabinetStore(name = 'istudy-cabinets') {
     reset(role: Role, token?: string) {
       return write(data => {
         if (actorFor(data, role, token).role !== 'admin') throw new Error('Сброс всех филиалов доступен только руководителю.')
-        const fresh = seedData()
+        const fresh = seedData(new Date(), expanded)
         return { result: projectView(fresh, 'admin'), replacement: fresh }
       })
     },
@@ -143,4 +159,4 @@ export function createCabinetStore(name = 'istudy-cabinets') {
   }
 }
 
-export const cabinetStore = createCabinetStore()
+export const cabinetStore = createCabinetStore('istudy-cabinets', true)

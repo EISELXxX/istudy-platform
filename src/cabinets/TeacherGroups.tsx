@@ -3,7 +3,7 @@ import { groupStudents } from './access'
 import { dayLabel, localDay } from './billing'
 import { checkStatuses, groupCheckMembers, type GroupCheck } from './group-checks'
 import { homeworkResults } from './homework-results'
-import { studentStatuses, wasPresent, type Group, type View } from './model'
+import { groupTeacherIds, studentStatuses, wasPresent, type Group, type View } from './model'
 import { TeacherGroupTools } from './TeacherGroupTools'
 import { ActionForm, Empty, Panel, SelectField, TextField, formatDate, userName, valueOf, type Run } from './ui'
 import { WorkshopIcon } from './WorkshopIcon'
@@ -34,6 +34,12 @@ export function TeacherGroups({ data, run }: { data: View; run: Run }) {
     <Link className="text-link" to="?">← Все группы</Link>
     <Panel title={group.title}>
       <p className="cab-muted">{[course?.title, group.level, userName(data, group.teacherId)].filter(Boolean).join(' · ')}</p>
+      {!!group.coTeacherIds?.length && <ul className="org-lines" aria-label="Преподаватели группы">
+        {groupTeacherIds(group).map(id => {
+          const teacher = data.users.find(user => user.id === id)
+          return teacher && <li key={id}><strong>{teacher.name}</strong><span>{teacher.teachingFocus ?? 'Преподаватель группы'}</span></li>
+        })}
+      </ul>}
       <dl className="cab-stat-grid org-metrics">
         <div><dt>Ученики</dt><dd>{members.length}</dd></div>
         <div><dt>Проведено занятий</dt><dd>{lessons.filter(item => item.status === 'completed').length}</dd></div>

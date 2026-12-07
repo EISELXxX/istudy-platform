@@ -1,6 +1,7 @@
+import { effectiveTeacher } from './schedule-policy'
 import { Link } from 'react-router'
 import { dayLabel, localDay, shiftDay } from './billing'
-import { Panel, Empty, groupName, lessonStatuses } from './ui'
+import { Panel, Empty, groupName, lessonStatuses, userName } from './ui'
 import type { Lesson, View } from './model'
 import './teacher-tools.css'
 
@@ -48,13 +49,15 @@ export function TeacherCalendar({ data, lessons, params, setQuery }: {
     return '?' + query
   }
   const event = (lesson: Lesson) => {
+    const group = data.groups.find(item => item.id === lesson.groupId) ?? data.lessonGroups?.find(item => item.id === lesson.groupId)
+    const teacher = effectiveTeacher(lesson, group)
     const query = new URLSearchParams(params)
     query.set('month', month)
     query.set('lesson', lesson.id)
     return <Link key={lesson.id} to={'?' + query} className="teacher-event"
       style={{ backgroundColor: 'hsl(' + hues.get(lesson.groupId) + ' 78% 94%)', borderInlineStartColor: 'hsl(' + hues.get(lesson.groupId) + ' 55% 43%)' }}>
       <span>{clock.format(new Date(lesson.startsAt))}{lesson.status !== 'scheduled' && ' · ' + lessonStatuses[lesson.status]}</span>
-      <strong>{lesson.title}</strong><small>{groupName(data, lesson.groupId)}</small>
+      <strong>{lesson.title}</strong><small>{groupName(data, lesson.groupId)}{teacher && <><br />{userName(data, teacher)}</>}</small>
     </Link>
   }
   return <Panel title="Календарь занятий">

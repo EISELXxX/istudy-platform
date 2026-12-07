@@ -233,7 +233,9 @@ export function execute(data: Data, role: Role, command: Command, now: string, t
       const lesson = {
         id: previous?.id ?? crypto.randomUUID(), groupId: group.id, title, body: command.body.trim().slice(0, 6_000),
         startsAt, status: command.status, cancellationReason,
-        durationMinutes, roomId, substituteId, teacherAtTime: historical ? previous?.teacherAtTime ?? group.teacherId : undefined,
+        durationMinutes, roomId, substituteId,
+        instructorId: previous ? previous.instructorId : role === 'teacher' && actor.id !== group.teacherId ? actor.id : undefined,
+        teacherAtTime: historical ? previous?.teacherAtTime ?? group.teacherId : undefined,
         teacherPlan: teacherPlan === undefined ? previous?.teacherPlan : teacherPlan || undefined,
       }
       assertScheduleSlot(data, lesson, group)

@@ -1,10 +1,11 @@
+import { addCampusRosters } from './campus-roster.ts'
 import { categories, type Data, type User } from './model.ts'
 
 export function demoDirector(branchId = 'north'): User {
   return { id: 'aida', role: 'admin', name: 'Аида Сапарова', branchId }
 }
 
-export function seedData(today = new Date()): Data {
+export function seedData(today = new Date(), expanded = false): Data {
   const date = (days: number) => new Date(today.getTime() + days * 86_400_000).toISOString()
   const examples = [
     ['Past Simple', 'Используйте Past Simple, когда действие закончилось в прошлом. Например: I visited the library yesterday.'],
@@ -16,7 +17,7 @@ export function seedData(today = new Date()): Data {
     ['Проверка ответа', 'Перечитайте инструкцию и проверьте ограничение по числу слов.'],
   ]
 
-  return {
+  const data: Data = {
     branches: [{ id: 'north', title: 'Филиал «Север»', managerId: 'dana' }, { id: 'east', title: 'Филиал «Восток»' }, { id: 'west', title: 'Филиал «Запад»' }],
     courses: [{ id: 'pre-ielts', title: 'Pre-IELTS' }, { id: 'ielts', title: 'IELTS Preparation' }],
     users: [
@@ -72,4 +73,6 @@ export function seedData(today = new Date()): Data {
     attempts: [],
     activity: [],
   }
+  if (expanded) addCampusRosters(data, today)
+  return data
 }

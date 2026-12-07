@@ -2,7 +2,7 @@ import { canReadFolder, libraryFolders } from './center-library.ts'
 import type { Role } from '../roles.ts'
 import { attendanceRoster } from './attendance-roster.ts'
 import { DemoSessionError } from './demo-sessions.ts'
-import { demoActors, type Data, type Group, type Homework, type Lesson, type User, type View } from './model.ts'
+import { demoActors, groupTeacherIds, type Data, type Group, type Homework, type Lesson, type User, type View } from './model.ts'
 
 export function actorFor(data: Data, role: Role, token?: string) {
   const session = token === undefined ? undefined : data.sessions?.find(item => item.token === token && item.role === role
@@ -18,7 +18,7 @@ export function canSeeGroup(data: Data, actor: User, group: Group) {
   if (actor.role === 'admin') return true
   if (actor.branchId !== group.branchId) return false
   if (actor.role === 'manager') return true
-  if (actor.role === 'teacher') return group.teacherId === actor.id
+  if (actor.role === 'teacher') return groupTeacherIds(group).includes(actor.id)
   return actor.status === 'active'
     && data.enrollments.some(item => item.studentId === actor.id && item.groupId === group.id && !item.endedAt)
 }
@@ -29,7 +29,7 @@ export function canSeeLesson(data: Data, actor: User, lesson: Lesson) {
   if (actor.role === 'admin') return true
   if (group.branchId !== actor.branchId) return false
   if (canSeeGroup(data, actor, group)) return actor.role !== 'student' || lesson.status !== 'draft'
-  return actor.role === 'teacher' && lesson.substituteId === actor.id && lesson.status !== 'draft'
+  return actor.role === 'teacher' && (lesson.substituteId === actor.id || lesson.instructorId === actor.id) && lesson.status !== 'draft'
 }
 
 export function groupStudents(data: Pick<Data, 'users' | 'enrollments'>, groupId: string) {
@@ -68,7 +68,7 @@ export function projectView(data: Data, role: Role, token?: string): View {
   const enrollments = data.enrollments.filter(entry => groupIds.has(entry.groupId)
     && (actor.role !== 'student' || entry.studentId === actor.id))
   const activeStudents = new Set(enrollments.filter(entry => !entry.endedAt).map(entry => entry.studentId))
-  const teachers = new Set(groups.map(group => group.teacherId))
+  const teachers = new Set(groups.flatMap(groupTeacherIds))
   const homework = data.homework.filter(item => !item.deletedAt && groupIds.has(item.groupId) && (actor.role !== 'student' || isHomeworkRecipient(item, actor.id)))
   const homeworkIds = new Set(homework.map(item => item.id))
   const lessons = data.lessons.filter(item => canSeeLesson(data, actor, item))
@@ -79,6 +79,7 @@ export function projectView(data: Data, role: Role, token?: string): View {
   for (const lesson of lessons) {
     if (lesson.substituteId) teachers.add(lesson.substituteId)
     if (lesson.teacherAtTime) teachers.add(lesson.teacherAtTime)
+    if (lesson.instructorId) teachers.add(lesson.instructorId)
   }
   const roomIds = new Set(lessons.map(item => item.roomId))
   const materials = data.materials.filter(item => groupIds.has(item.groupId)
@@ -146,7 +147,7 @@ export function projectView(data: Data, role: Role, token?: string): View {
 
 export function teacherStudentRecord(data: View, studentId: string) {
   if (data.actor.role !== 'teacher') return undefined
-  const groups = new Set(data.groups.filter(group => group.teacherId === data.actor.id).map(group => group.id))
+  const groups = new Set(data.groups.filter(group => groupTeacherIds(group).includes(data.actor.id)).map(group => group.id))
   const enrollments = data.enrollments.filter(entry => entry.studentId === studentId && groups.has(entry.groupId))
   if (!enrollments.some(entry => !entry.endedAt)) return undefined
   const student = data.users.find(user => user.id === studentId && user.role === 'student')

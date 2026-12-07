@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { CertificatePreview, StudentCertificates } from './Certificates'
 import { effectiveTeacher, lessonDuration } from './schedule-policy'
 import { teacherStudentRecord, walletBalance } from './access'
-import { archiveReasons, attendanceStatuses, defaultGroupLevels, demoCoinRules, studentStatuses, type ArchiveReason, type Command, type Group, type Level, type Reward, type StudentStatus, type User, type View } from './model'
+import { archiveReasons, attendanceStatuses, groupTeacherIds, defaultGroupLevels, demoCoinRules, studentStatuses, type ArchiveReason, type Command, type Group, type Level, type Reward, type StudentStatus, type User, type View } from './model'
 import { WorkshopIcon } from './WorkshopIcon'
 import { ActionForm, Empty, Panel, SelectField, TextField, formatDate, groupOptions, submissionStatuses, upcoming, userName, valueOf, type Run } from './ui'
 import { TeacherGroupTools } from './TeacherGroupTools'
@@ -234,11 +234,11 @@ export function TeachersPage({ data }: { data: View }) {
   const teachers = teachersIn(data)
   return <Panel title={data.branches[0]?.title ?? 'Преподаватели филиала'}>
     {teachers.length ? teachers.map(teacher => {
-      const groups = data.groups.filter(group => group.teacherId === teacher.id)
+      const groups = data.groups.filter(group => groupTeacherIds(group).includes(teacher.id))
       const lessons = upcoming(data).filter(lesson => effectiveTeacher(lesson, data.groups.find(group => group.id === lesson.groupId)) === teacher.id)
       const total = lessons.reduce((minutes, lesson) => minutes + lessonDuration(lesson), 0)
       return <details className="org-group" key={teacher.id}>
-        <summary><WorkshopIcon name="profile" /><span className="org-group-name"><strong>{teacher.name}</strong><small>{groups.map(group => group.title).join(' · ') || 'Группы пока не назначены'}</small></span><span className="org-count">Групп · {groups.length}</span></summary>
+        <summary><WorkshopIcon name="profile" /><span className="org-group-name"><strong>{teacher.name}</strong>{teacher.teachingFocus && <small>{teacher.teachingFocus}</small>}<small>{groups.map(group => group.title).join(' · ') || 'Группы пока не назначены'}</small></span><span className="org-count">Групп · {groups.length}</span></summary>
         <div className="org-group-body">
           <p className="cab-muted">Предстоящая нагрузка · {lessons.length} занятий · {total} мин</p>
           {lessons.length ? <ul className="org-lines">{lessons.map(lesson => <li key={lesson.id}><Link className="org-link" to={'/cabinet/manager/schedule?lesson=' + encodeURIComponent(lesson.id)}>{lesson.title}</Link><span>{formatDate(lesson.startsAt)}{lesson.substituteId ? ' · замена' : ''}</span></li>)}</ul>

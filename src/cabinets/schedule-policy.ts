@@ -1,8 +1,8 @@
 import type { Data, Group, Lesson } from './model.ts'
 
 export const lessonDuration = (lesson?: Pick<Lesson, 'durationMinutes'>) => lesson?.durationMinutes ?? 60
-export const effectiveTeacher = (lesson: Pick<Lesson, 'substituteId' | 'teacherAtTime'>, group?: Pick<Group, 'teacherId'>) =>
-  lesson.substituteId ?? lesson.teacherAtTime ?? group?.teacherId
+export const effectiveTeacher = (lesson: Pick<Lesson, 'substituteId' | 'teacherAtTime' | 'instructorId'>, group?: Pick<Group, 'teacherId'>) =>
+  lesson.substituteId ?? lesson.instructorId ?? lesson.teacherAtTime ?? group?.teacherId
 
 export function lessonEnd(lesson: Lesson) {
   return Date.parse(lesson.startsAt) + lessonDuration(lesson) * 60_000
