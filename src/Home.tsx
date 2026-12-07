@@ -1,26 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { Brand, Page } from './layout'
+import { LessonCover } from './LessonCover'
+import { moneyLabel } from './cabinets/billing'
+import { publicDefaults } from './cabinets/campus-settings'
+import { cabinetStore, watchWorkspace } from './cabinets/store'
 import './home.css'
-
-const courses = [
-  ['Pre-IELTS', 'Укрепляем грамматику и словарный запас. Учимся понимать тексты и аудио и увереннее отвечать по-английски.'],
-  ['IELTS Preparation', 'Разбираем задания Reading, Listening, Writing и Speaking. Тренируем стратегии, распределение времени и работу над ошибками.'],
-] as const
 
 const steps = [
   ['Определяем уровень', 'На пробном уроке знакомимся с форматом и выясняем, какие навыки стоит подтянуть в первую очередь.'],
   ['Практикуемся на занятиях', 'Разбираем один тип задания за раз и сразу применяем его на примере.'],
   ['Разбираем ошибки', 'Получаем обратную связь и выбираем, что отработать самостоятельно перед следующим занятием.'],
 ]
-
-const prices = [
-  ['Группа', '24 000 ₸', 'Два групповых занятия в неделю и материалы для самостоятельной практики.'],
-  ['Группа + практика', '32 000 ₸', 'Групповые занятия и дополнительный разбор Writing или Speaking.'],
-  ['Индивидуально', '48 000 ₸', 'Занятия один на один и план подготовки под вашу цель.'],
-]
-
-const branches = ['Филиал 1', 'Филиал 2', 'Филиал 3']
 
 const questions = [
   ['Что будет на пробном уроке?', 'Познакомитесь с форматом, выполните короткое задание и получите рекомендацию по уровню и программе.'],
@@ -32,6 +23,17 @@ const sectionNames = ['course', 'steps', 'prices', 'branches', 'faq', 'trial']
 
 export function Home() {
   const { key, search } = useLocation()
+  const [content, setContent] = useState(publicDefaults)
+
+  useEffect(() => {
+    let current = true
+    function refresh() {
+      void cabinetStore.readPublic().then(data => { if (current) setContent(data) }, () => {})
+    }
+    refresh()
+    const stop = watchWorkspace(refresh)
+    return () => { current = false; stop() }
+  }, [])
   const sectionName = new URLSearchParams(search).get('section')
 
   useEffect(() => {
@@ -47,7 +49,7 @@ export function Home() {
 
   return (
     <>
-      <header className="site-header">
+      <header className="site-header campus-public-header">
         <div className="container header-inner">
           <Brand />
           <nav className="public-nav" aria-label="Разделы главной страницы">
@@ -59,23 +61,27 @@ export function Home() {
         </div>
       </header>
       <Page title="Подготовка к IELTS">
-        <section className="container landing-hero" aria-labelledby="hero-title">
-          <h1 id="hero-title">iStudy IELTS центр<span className="accent" aria-hidden="true">.</span></h1>
-          <div className="landing-hero-copy">
-            <p>Освойте формат IELTS и поймите, какие навыки подтянуть, чтобы приблизиться к своему целевому баллу.</p>
-            <div className="landing-hero-actions">
-              <Link className="button button-primary" to="/?section=trial">Записаться на пробный урок</Link>
-              <Link className="text-link" to="/login">Личный кабинет</Link>
+        <section className="campus-hero" aria-labelledby="hero-title">
+          <div className="container campus-hero-grid">
+            <div className="campus-hero-copy">
+              <p className="campus-eyebrow">iStudy IELTS центр · Демо платформы</p>
+              <h1 id="hero-title">Хороший урок<br/>продолжается <br/><em>здесь.</em></h1>
+              <p className="campus-lead director-copy">{content.lead}</p>
+              <div className="campus-actions">
+                <Link className="button campus-primary" to="/login">Открыть кабинет <span aria-hidden="true">↗</span></Link>
+                <Link className="campus-alt" to="/?section=trial">Записаться на пробный урок</Link>
+              </div>
             </div>
+            <LessonCover />
           </div>
         </section>
         <section className="course-section" id="course" tabIndex={-1} aria-labelledby="course-title">
           <div className="container course-grid">
             <h2 id="course-title">Курсы</h2>
             <div className="course-list">
-              {courses.map(([name, description]) => (
-                <article key={name}><h3 lang="en">{name}</h3><p>{description}</p></article>
-              ))}
+              {content.courses.length ? content.courses.map(course => (
+                <article key={course.id}><h3>{course.title}</h3><p className="director-copy">{course.description}</p></article>
+              )) : <p>Опубликованных курсов пока нет.</p>}
             </div>
           </div>
         </section>
@@ -94,24 +100,25 @@ export function Home() {
           <div className="container landing-section">
             <h2 id="prices-title">Тарифы</h2>
             <ul className="landing-grid landing-prices">
-              {prices.map(([title, price, description]) => (
-                <li key={title} className="landing-price">
+              {content.tariffs.length ? content.tariffs.map(tariff => (
+                <li key={tariff.id} className="landing-price">
                   <p className="overline">Пример, демо</p>
-                  <h3>{title}</h3>
-                  <p className="landing-price-amount"><strong>{price}</strong> <span>/ мес.</span></p>
-                  <p>{description}</p>
+                  <h3>{tariff.title}</h3>
+                  <p className="landing-price-amount"><strong>{moneyLabel(tariff.amount)}</strong> <span>/ мес.</span></p>
+                  <p className="director-copy">{tariff.description}</p>
                 </li>
-              ))}
+              )) : <li>Опубликованных демо-тарифов пока нет.</li>}
             </ul>
           </div>
         </section>
         <section className="container landing-section" id="branches" tabIndex={-1} aria-labelledby="branches-title">
           <h2 id="branches-title">Филиалы</h2>
           <ul className="landing-grid landing-branches">
-            {branches.map((name) => (
-              <li key={name}><h3>{name}</h3><p>Демонстрационная площадка</p></li>
+            {content.branches.map(branch => (
+              <li key={branch.id}><h3>{branch.title}</h3><p>{branch.address}</p></li>
             ))}
           </ul>
+          {content.contacts && <p className="director-copy">{content.contacts}</p>}
         </section>
         <section className="course-section" id="faq" tabIndex={-1} aria-labelledby="faq-title">
           <div className="container course-grid landing-faq">
@@ -123,13 +130,13 @@ export function Home() {
             </div>
           </div>
         </section>
-        <TrialSignup />
+        <TrialSignup courses={content.courses} branches={content.branches} />
       </Page>
     </>
   )
 }
 
-function TrialSignup() {
+function TrialSignup({ courses, branches }: Pick<typeof publicDefaults, 'courses' | 'branches'>) {
   const [submitted, setSubmitted] = useState(false)
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -149,12 +156,12 @@ function TrialSignup() {
           <label htmlFor="trial-course">Курс</label>
           <select id="trial-course" required defaultValue="">
             <option value="" disabled>Выберите курс</option>
-            {courses.map(([name]) => <option key={name}>{name}</option>)}
+            {courses.length ? courses.map(course => <option key={course.id}>{course.title}</option>) : <option>Определюсь на пробном уроке</option>}
           </select>
           <label htmlFor="trial-branch">Филиал</label>
           <select id="trial-branch" required defaultValue="">
             <option value="" disabled>Выберите филиал</option>
-            {branches.map((name) => <option key={name}>{name}</option>)}
+            {branches.map(branch => <option key={branch.id}>{branch.title}</option>)}
           </select>
           <button className="button button-primary" type="submit">Подтвердить демозапись</button>
           <p className="landing-success" role="status">

@@ -1,11 +1,12 @@
+import brandMark from './assets/brand-mark.svg'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 
 export function Brand() {
   return (
     <Link className="brand" to="/" aria-label="iStudy — главная">
-      <span className="brand-mark" aria-hidden="true">i</span>
-      <span>iStudy<span className="brand-dot">.</span></span>
+      <img className="brand-symbol" src={brandMark} width="80" height="68" alt="" />
+      <span aria-hidden="true">iStudy</span>
     </Link>
   )
 }
@@ -26,6 +27,7 @@ export function Page({ title, children }: { title: string; children: ReactNode }
 export function Footer() {
   const { pathname } = useLocation()
 
+  if (pathname.startsWith('/cabinet/')) return null
   return (
     <footer className="site-footer">
       <div className="container footer-inner">
