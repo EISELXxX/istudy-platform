@@ -1,4 +1,8 @@
-import { categories, type Data } from './model.ts'
+import { categories, type Data, type User } from './model.ts'
+
+export function demoDirector(branchId = 'north'): User {
+  return { id: 'aida', role: 'admin', name: 'Аида Сапарова', branchId }
+}
 
 export function seedData(today = new Date()): Data {
   const date = (days: number) => new Date(today.getTime() + days * 86_400_000).toISOString()
@@ -13,7 +17,7 @@ export function seedData(today = new Date()): Data {
   ]
 
   return {
-    branches: [{ id: 'north', title: 'Филиал «Север»' }, { id: 'east', title: 'Филиал «Восток»' }, { id: 'west', title: 'Филиал «Запад»' }],
+    branches: [{ id: 'north', title: 'Филиал «Север»', managerId: 'dana' }, { id: 'east', title: 'Филиал «Восток»' }, { id: 'west', title: 'Филиал «Запад»' }],
     courses: [{ id: 'pre-ielts', title: 'Pre-IELTS' }, { id: 'ielts', title: 'IELTS Preparation' }],
     users: [
       { id: 'ayan', role: 'student', name: 'Аян Садыков', branchId: 'north', status: 'active' },
@@ -21,6 +25,7 @@ export function seedData(today = new Date()): Data {
       { id: 'mira', role: 'teacher', name: 'Мира Алимова', branchId: 'north' },
       { id: 'samat', role: 'teacher', name: 'Самат Орлов', branchId: 'north' },
       { id: 'dana', role: 'manager', name: 'Дана Исина', branchId: 'north' },
+      demoDirector(),
       { id: 'other-student', role: 'student', name: 'Нура Арманова', branchId: 'east', status: 'active' },
       { id: 'other-teacher', role: 'teacher', name: 'Арина Мирова', branchId: 'east' },
     ],
@@ -32,6 +37,11 @@ export function seedData(today = new Date()): Data {
       { studentId: 'ayan', groupId: 'evening', startedAt: date(-21) },
       { studentId: 'aliya', groupId: 'evening', startedAt: date(-21) },
       { studentId: 'other-student', groupId: 'other-group', startedAt: date(-21) },
+    ],
+    rooms: [
+      { id: 'north-room-1', branchId: 'north', title: 'Аудитория 1', capacity: 12 },
+      { id: 'north-room-2', branchId: 'north', title: 'Аудитория 2', capacity: 8 },
+      { id: 'east-room-1', branchId: 'east', title: 'Аудитория 1', capacity: 10 },
     ],
     lessons: [
       { id: 'reading', groupId: 'evening', title: 'Reading · True, False, Not Given', body: 'Сравниваем утверждение с тем, что действительно сказано в тексте.', startsAt: date(-3), status: 'completed' },

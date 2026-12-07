@@ -1,0 +1,31 @@
+.manager-print { display: grid; gap: 1rem; min-width: 0; }
+.manager-table-meta { display: block; color: var(--ist-color-text-muted); font-weight: 400; }
+
+@media print {
+  @page { margin: 14mm; }
+  body:has(.manager-print) { color: black; background: white; }
+  .ws-frame:has(.manager-print) { display: block; min-height: auto; background: white; }
+  .ws-frame:has(.manager-print) :is(.ws-rail, .ws-topbar, .ws-bottom, .ws-footnote, .ws-skip, .manager-no-print, .ws-content > h1) { display: none !important; }
+  .ws-frame:has(.manager-print) .ws-content { padding: 0; }
+  .manager-print .cab-panel { box-shadow: none; border: 0; padding: 0; background: white; }
+  .manager-print :is(.cab-panel, .cab-panel *) { animation: none !important; }
+  .manager-print table { display: table; }
+  .manager-print table thead { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  .manager-print table tbody { display: table-row-group; }
+  .manager-print table tr { display: table-row; break-inside: avoid; }
+  .manager-print table :is(th,td) { display: table-cell; padding: .25rem; }
+  .manager-print table .org-mobile-label { display: none; }
+}
+
+.ws-frame .certificate-sheet {
+  display: grid;
+  gap: .8rem;
+  justify-items: center;
+  text-align: center;
+  padding: clamp(1.35rem, 5vw, 4rem);
+  border: 2px solid var(--ist-color-brand);
+}
+.certificate-student { font: 700 clamp(1.9rem, 4vw, 3rem)/1.1 var(--campus-display); }
+@media print {
+  .ws-frame .manager-print .certificate-sheet { padding: 18mm; border: 1px solid black; }
+}
