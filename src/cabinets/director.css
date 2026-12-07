@@ -1,0 +1,15 @@
+.staff-tools.director-shortcuts > a { grid-template-columns: minmax(0, 1fr) auto; }
+.ws-admin .cab-detail > .cab-form + .cab-form { border-top: 1px solid var(--line); padding-top: .8rem; }
+.ws-admin .org-lines > li > .cab-form { max-width: 100%; }
+.director-file { margin-top: 1rem; }
+.director-file input { max-width: 100%; }
+.director-copy { white-space: pre-wrap; overflow-wrap: anywhere; }
+.director-tabs { flex-wrap: wrap; margin-bottom: .85rem; }
+.director-academic { padding-block: 1rem; border-top: 1px solid var(--ist-color-border); }
+.director-report + .director-report { margin-top: .85rem; }
+.director-checks { display: flex; flex-wrap: wrap; gap: .35rem 1rem; }
+.director-check, .director-checks label { display: flex; align-items: center; gap: .5rem; min-height: 2rem; }
+.director-check input, .director-checks input { accent-color: var(--ist-color-brand); }
+@media (max-width: 639px) {
+  .ws-admin .org-lines > li { flex-wrap: wrap; gap: .35rem .8rem; }
+}
