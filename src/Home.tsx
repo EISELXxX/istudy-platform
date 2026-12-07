@@ -29,7 +29,7 @@ const questions = [
   ['Что в этой версии демонстрационное?', 'На фотографиях показаны филиалы iStudy. Тарифы и расписание учебные. Форма демонстрирует, как могла бы выглядеть запись.'],
 ]
 
-const sectionNames = ['course', 'steps', 'prices', 'branches', 'faq', 'trial']
+const sectionNames = ['course', 'steps', 'prices', 'branches', 'opportunities', 'faq', 'trial']
 
 export function Home() {
   const { key, search } = useLocation()
@@ -120,6 +120,24 @@ export function Home() {
           ))}
         </ul>
         {content.contacts && <p className="director-copy">{content.contacts}</p>}
+        <div className="branch-contact">
+          <a className="button button-outline" href="https://wa.link/ivjzqz" target="_blank" rel="noopener noreferrer">Написать в WhatsApp <span aria-hidden="true">↗</span></a>
+        </div>
+      </section>
+      <section className="container landing-section" id="opportunities" tabIndex={-1} aria-labelledby="opportunities-title">
+        <h2 id="opportunities-title">Встречи и стажировки</h2>
+        <div className="landing-resources">
+          <a href="https://forms.gle/FPjkyX8v1o37PoQY7" target="_blank" rel="noopener noreferrer">
+            <span className="course-icon"><WorkshopIcon name="schedule" /></span>
+            <span><strong>FAM Session</strong><small>Регистрация на встречу</small></span>
+            <span className="resource-arrow" aria-hidden="true">↗</span>
+          </a>
+          <a href="https://idp-ielts.kz/idpinternship2025" target="_blank" rel="noopener noreferrer">
+            <span className="course-icon"><WorkshopIcon name="lessons" /></span>
+            <span><strong>IDP Internship</strong><small>Стажировка для школьников</small></span>
+            <span className="resource-arrow" aria-hidden="true">↗</span>
+          </a>
+        </div>
       </section>
       <section className="course-section" id="faq" tabIndex={-1} aria-labelledby="faq-title">
         <div className="container course-grid landing-faq">
