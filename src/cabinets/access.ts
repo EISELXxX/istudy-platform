@@ -2,7 +2,8 @@ import { canReadFolder, libraryFolders } from './center-library.ts'
 import type { Role } from '../roles.ts'
 import { attendanceRoster } from './attendance-roster.ts'
 import { DemoSessionError } from './demo-sessions.ts'
-import { demoActors, groupTeacherIds, type Data, type Group, type Homework, type Lesson, type User, type View } from './model.ts'
+import { homeworkResult } from './homework-results.ts'
+import { demoActors, groupTeacherIds, type Data, type Group, type Homework, type Lesson, type StudentHomeworkResult, type User, type View } from './model.ts'
 
 export function actorFor(data: Data, role: Role, token?: string) {
   const session = token === undefined ? undefined : data.sessions?.find(item => item.token === token && item.role === role
@@ -43,6 +44,21 @@ export function isHomeworkRecipient(task: Pick<Homework, 'studentId'>, studentId
 
 export function walletBalance(data: Pick<Data, 'coins'>, studentId: string) {
   return data.coins.reduce((sum, item) => item.studentId === studentId ? sum + item.delta : sum, 0)
+}
+
+function personalHomeworkHistory(data: Data, studentId: string, currentIds: Set<string>): StudentHomeworkResult[] {
+  const archived = new Map(data.homework.filter(task => !currentIds.has(task.id)
+    && isHomeworkRecipient(task, studentId)).map(task => [task.id, task]))
+  return data.submissions.flatMap(record => {
+    if (record.studentId !== studentId) return []
+    const task = archived.get(record.homeworkId)
+    const result = task && homeworkResult(record)
+    if (!task || !result || result.status === 'submitted') return []
+    return [{
+      taskId: task.id, title: task.title, reviewedAt: result.reviewedAt ?? result.updatedAt,
+      status: result.status, score: result.score, feedback: result.feedback,
+    }]
+  }).sort((a, b) => b.reviewedAt.localeCompare(a.reviewedAt))
 }
 
 export function projectView(data: Data, role: Role, token?: string): View {
@@ -118,6 +134,7 @@ export function projectView(data: Data, role: Role, token?: string): View {
     rooms: (data.rooms ?? []).filter(room => room.branchId === actor.branchId && (actor.role === 'manager' || roomIds.has(room.id))),
     homework: actor.role === 'teacher' ? homework : homework.map(task => task.quiz
       ? { ...task, quiz: task.quiz.map(({ answers, ...question }) => question) } : task),
+    studentHomeworkHistory: actor.role === 'student' ? personalHomeworkHistory(data, actor.id, homeworkIds) : undefined,
     teacherNotes: actor.role === 'teacher' ? (data.teacherNotes ?? []).filter(note => note.teacherId === actor.id && activeStudents.has(note.studentId)) : [],
     groupTopics: actor.role === 'teacher' ? (data.groupTopics ?? []).filter(topic => groupIds.has(topic.groupId)) : [],
     branches: data.branches.filter(branch => branch.id === actor.branchId),

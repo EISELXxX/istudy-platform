@@ -8,7 +8,20 @@
 }
 .teacher-toolbar > label { min-inline-size: min(16rem, 100%); }
 .teacher-toolbar .student-week-nav { margin: 0; }
-.cab-form:has(.teacher-attendance) { max-width: none; min-width: 0; }
+.cab-form:has(.attendance-layout) { max-width: none; min-width: 0; }
+.attendance-layout { display: grid; gap: .75rem; min-width: 0; }
+.attendance-lesson-tools, .attendance-draft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: .55rem .8rem;
+}
+.attendance-lesson-tools .cab-field { flex: 1 1 13rem; min-width: 0; max-width: 28rem; }
+.attendance-layout :is(.attendance-lesson-note, .attendance-draft p) { margin: 0; }
+.attendance-lesson-note a { color: var(--ist-color-brand); font-weight: 700; }
+.attendance-draft { align-items: center; }
+.attendance-single { display: none; }
 .teacher-scroll { overflow: auto; border: 1px solid var(--ist-color-border); border-radius: .85rem; }
 .teacher-attendance { border-collapse: separate; border-spacing: 0; width: 100%; text-align: start; }
 .teacher-attendance :is(th,td) { padding: .65rem .7rem; border: solid var(--ist-color-border); border-width: 0 1px 1px 0; }
@@ -23,9 +36,11 @@
   min-inline-size: 8rem;
 }
 .teacher-attendance time { display: block; font-weight: 700; }
+.teacher-attendance th[data-selected="true"] { background: var(--ist-color-nav-active); }
+.attendance-clock { display: block; color: var(--ist-color-text-muted); font-variant-numeric: tabular-nums; }
 .teacher-attendance th a { font-size: .8rem; font-weight: 400; color: var(--ist-color-brand); }
 .teacher-attendance td { min-inline-size: 9.6rem; }
-.teacher-attendance select {
+.attendance-mark {
   inline-size: 100%;
   min-block-size: var(--ist-control-min);
   border: 1px solid var(--ist-color-input-border);
@@ -35,10 +50,12 @@
   font: inherit;
   padding-inline: .45rem;
 }
-.teacher-attendance [data-mark="present"] { background: var(--ist-color-success-soft); color: var(--ist-color-success); }
-.teacher-attendance [data-mark="absent"] { background: var(--ist-color-danger-soft); color: var(--ist-color-danger); }
-.teacher-attendance [data-mark="sick"] { background: var(--ist-color-info-soft); color: var(--ist-color-info); }
-.teacher-attendance [data-mark="late"] { background: var(--ist-color-warning-soft); color: var(--ist-color-warning); }
+.attendance-mark[data-changed="true"] { border-color: var(--ist-color-brand); }
+.attendance-layout [data-mark="present"] { background: var(--ist-color-success-soft); color: var(--ist-color-success); }
+.attendance-layout [data-mark="absent"] { background: var(--ist-color-danger-soft); color: var(--ist-color-danger); }
+.attendance-layout [data-mark="sick"] { background: var(--ist-color-info-soft); color: var(--ist-color-info); }
+.attendance-layout [data-mark="late"] { background: var(--ist-color-warning-soft); color: var(--ist-color-warning); }
+.attendance-readonly { display: inline-block; padding: .3rem .5rem; border-radius: var(--ist-radius-pill); color: var(--ist-color-text-muted); }
 
 .calendar-title { margin: .9rem 0; }
 .calendar-title::first-letter { text-transform: uppercase; }
@@ -151,6 +168,26 @@
 @media (max-width: 760px) {
   .teacher-month { display: none; }
   .teacher-agenda { display: block; }
+  .attendance-week { display: none; }
+  .attendance-single { display: block; }
+  .attendance-navigation > label { flex: 1 1 100%; }
+  .attendance-students {
+    list-style: none;
+    margin: 0;
+    padding: 0 .65rem;
+    border: 1px solid var(--ist-color-border);
+    border-radius: .85rem;
+  }
+  .attendance-students li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(8rem, 46%);
+    align-items: center;
+    gap: .65rem;
+    padding-block: .6rem;
+  }
+  .attendance-students li + li { border-block-start: 1px solid var(--ist-color-border); }
+  .attendance-students strong { font-size: .9rem; overflow-wrap: anywhere; }
+  .attendance-students :is(.attendance-mark, .attendance-readonly) { font-size: .85rem; min-inline-size: 0; }
   .teacher-notice-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .55rem; }
   .teacher-notice { min-height: 9.75rem; }
   .teacher-notice-excerpt { -webkit-line-clamp: 2; }
@@ -158,6 +195,22 @@
 
 .calendar-toolbar { align-items: center; }
 .calendar-title { flex: 1; margin: 0; min-width: 8rem; }
+.calendar-zone { margin: 0 0 .65rem; }
+.calendar-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem .85rem;
+  margin-block-end: .8rem;
+  padding: .75rem .9rem;
+  background: var(--ist-color-surface-subtle);
+  border-radius: .85rem;
+  overflow-wrap: anywhere;
+}
+.calendar-selection p { margin-block: .18rem 0; color: var(--ist-color-text-muted); font-size: .86rem; }
+.calendar-selection time { font-variant-numeric: tabular-nums; }
+.calendar-selection-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
 .calendar-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; }
 .calendar-modes {
   display: flex; gap: .15rem; padding: .2rem; background: var(--ist-color-surface-subtle);
@@ -221,6 +274,7 @@
 .calendar-event-time { font-variant-numeric: tabular-nums; font-weight: 700; }
 .teacher-event[data-status="cancelled"] strong { text-decoration: line-through; }
 .teacher-event:hover { filter: saturate(1.25); }
+.teacher-event[aria-current="true"] { box-shadow: inset 0 0 0 1px var(--ist-color-brand); }
 .teacher-event:focus-visible { z-index: 2; outline-offset: -2px; }
 @media (prefers-reduced-motion: no-preference) {
   .calendar-day-track .teacher-event { animation: teacher-calendar-in var(--ist-motion-reveal) var(--ist-ease-standard); }

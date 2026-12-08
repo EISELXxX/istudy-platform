@@ -1,7 +1,7 @@
 import { checkStatuses } from './group-checks'
 import { dayLabel } from './billing'
 import { wasPresent } from './model'
-import { homeworkResults } from './homework-results'
+import { studentReviewHistory } from './student-learning'
 import { Link } from 'react-router'
 import { Status } from './HomeworkReview'
 import { attendanceStatuses, type View } from './model'
@@ -25,24 +25,23 @@ export function CampusProgress({ data }: { data: View }) {
   const lessons = new Map(data.lessons.map(lesson => [lesson.id, lesson]))
   const marks = [...data.attendance].sort((a, b) =>
     (lessons.get(b.lessonId)?.startsAt ?? '').localeCompare(lessons.get(a.lessonId)?.startsAt ?? ''))
-  const tasks = new Map(data.homework.map(task => [task.id, task.title]))
-  const reviewed = homeworkResults(data.submissions).filter(answer => tasks.has(answer.homeworkId))
-    .sort((a, b) => (b.reviewedAt ?? b.updatedAt).localeCompare(a.reviewedAt ?? a.updatedAt))
+  const reviewed = studentReviewHistory(data)
+  const currentIds = new Set(data.homework.map(task => task.id))
   return <div className="progress-page">
     <div className="progress-band">
       <Metric label="Посещаемость" value={marks.filter(item => wasPresent(item.status)).length}
         total={marks.filter(mark => mark.status !== 'sick').length} detail="Посещено из отмеченных занятий" to="/cabinet/student/lessons" />
-      <Metric label="Домашние работы" value={reviewed.filter(item => item.status === 'accepted').length}
-        total={data.homework.length} detail="Выполнено из назначенных заданий" to="/cabinet/student/homework" />
+      <Metric label="Домашние работы" value={reviewed.filter(item => item.status === 'accepted' && currentIds.has(item.taskId)).length}
+        total={data.homework.length} detail="Выполнено из текущих заданий" to="/cabinet/student/homework" />
       <Metric label="Практика" value={data.attempts.filter(item => item.correct).length} total={data.attempts.length}
         detail="Примеров с верным последним ответом" to="/cabinet/student/library" />
     </div>
     <section className="progress-log"><h2>Работы, проверенные на занятии</h2>
       {reviewed.length ? <ul>{reviewed.map(answer => {
-        const checkedAt = answer.reviewedAt ?? answer.updatedAt
-        return <li className="progress-review" key={answer.id}>
+        const checkedAt = answer.reviewedAt
+        return <li className="progress-review" key={answer.taskId}>
           <div className="progress-review-copy">
-            <Link className="org-link" to={'/cabinet/student/homework?task=' + encodeURIComponent(answer.homeworkId)}>{tasks.get(answer.homeworkId)}</Link>
+            <Link className="org-link" to={'/cabinet/student/homework?task=' + encodeURIComponent(answer.taskId)}>{answer.title}</Link>
             <time dateTime={checkedAt}>{formatDate(checkedAt)}</time>
             {answer.feedback && <p className="cab-text">{answer.feedback}</p>}
           </div>

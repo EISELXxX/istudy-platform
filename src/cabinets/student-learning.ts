@@ -1,6 +1,6 @@
 import { homeworkResults } from './homework-results.ts'
 import { dateOnly, localDay, shiftDay } from './billing.ts'
-import type { Lesson, View } from './model.ts'
+import type { Lesson, StudentHomeworkResult, View } from './model.ts'
 
 export const homeworkFilters = { all: 'Все задания', upcoming: 'Предстоящие', past: 'Прошедшие' } as const
 
@@ -20,6 +20,20 @@ export function studentHomework(data: Pick<View, 'homework' | 'submissions'>, fi
   }).filter(item => filter === 'all' || (filter === 'past') === item.past || item.task.id === linked)
     .sort((left, right) => Number(left.past) - Number(right.past)
       || (left.past ? -1 : 1) * left.task.dueAt.localeCompare(right.task.dueAt))
+}
+
+export function studentReviewHistory(data: Pick<View, 'homework' | 'submissions' | 'studentHomeworkHistory'>) {
+  const titles = new Map(data.homework.map(task => [task.id, task.title]))
+  const current = homeworkResults(data.submissions).flatMap((result): StudentHomeworkResult[] => {
+    const title = titles.get(result.homeworkId)
+    if (title === undefined || result.status === 'submitted') return []
+    return [{
+      taskId: result.homeworkId, title, reviewedAt: result.reviewedAt ?? result.updatedAt,
+      status: result.status, score: result.score, feedback: result.feedback,
+    }]
+  })
+  return [...current, ...data.studentHomeworkHistory ?? []]
+    .sort((a, b) => b.reviewedAt.localeCompare(a.reviewedAt))
 }
 
 export function studentWeek(lessons: readonly Lesson[], requested: string | null, now = Date.now()) {

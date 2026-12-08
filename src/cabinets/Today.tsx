@@ -1,10 +1,11 @@
-import { homeworkResults } from './homework-results'
 import sculpture from '../assets/signal-sculpture.jpg'
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router'
 import { walletBalance } from './access'
+import { lessonRange } from './calendar-time'
 import { type Lesson, type View } from './model'
-import { studentHomework } from './student-learning'
+import { effectiveTeacher } from './schedule-policy'
+import { studentHomework, studentReviewHistory } from './student-learning'
 import { Empty, formatDate, submissionStatuses, upcoming, userName } from './ui'
 import './today.css'
 
@@ -12,58 +13,52 @@ const base = '/cabinet/student'
 const timeZone = 'Asia/Almaty'
 const shortDate = new Intl.DateTimeFormat('ru-RU', { month: 'short', day: 'numeric', timeZone })
 const dayHeading = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', timeZone })
-const dayNumber = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', timeZone })
-const weekday = new Intl.DateTimeFormat('ru-RU', { weekday: 'short', timeZone })
-const monthAndDay = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', timeZone })
-const time = new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone })
-const materialPath = (id: string) => `${base}/library/${encodeURIComponent(id)}?from=today`
-
-const lessonPath = (lesson?: Lesson) => base + '/schedule' + (lesson ? '?lesson=' + encodeURIComponent(lesson.id) : '')
+const materialPath = (id: string) => base + '/library/' + encodeURIComponent(id) + '?from=today'
+const lessonPath = (id: string) => base + '/schedule?lesson=' + encodeURIComponent(id)
+const homeworkPath = (id: string) => base + '/homework?task=' + encodeURIComponent(id)
 
 function Arrow() {
   return <span className="today-arrow" aria-hidden="true">→</span>
 }
 
-function NextAction({ data, lesson, task }: { data: View; lesson?: Lesson; task?: View['homework'][number] }) {
-  const checked = homeworkResults(data.submissions)
-  const response = task && checked.find(answer => answer.homeworkId === task.id)
-  const overdue = task && Date.parse(task.dueAt) < Date.now()
-  const latestResponse = checked.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
-
-  return <section className="today-focus" aria-labelledby="today-action-title">
+function NextLesson({ data, lesson }: { data: View; lesson?: Lesson }) {
+  const group = data.groups.find(item => item.id === lesson?.groupId)
+  const instructor = lesson && effectiveTeacher(lesson, group)
+  const room = data.rooms?.find(item => item.id === lesson?.roomId)
+  const place = [data.branches[0]?.title, room?.title].filter(Boolean).join(' · ')
+  return <section className="today-focus today-next-lesson" aria-labelledby="today-action-title">
     <img className="today-sculpture" src={sculpture} width="560" height="467" alt="" />
-    <div className="today-focus-meta">
-      <span className="today-kicker">{task ? 'Домашнее задание' : lesson ? 'Следующее занятие' : 'Самоподготовка'}</span>
-      {task && <span className="today-status">{submissionStatuses[response?.status ?? 'submitted']}</span>}
-    </div>
-    <h2 id="today-action-title">{task?.title ?? lesson?.title ?? 'Материалы для повторения'}</h2>
-    <p className="today-instruction">{task ? (response?.feedback || task.body) : lesson ? (lesson.body || 'Подробности занятия доступны в расписании.') : 'Откройте библиотеку своей группы.'}</p>
-    {task && <p className={'today-due' + (overdue ? ' is-overdue' : '')}>
-      {overdue ? 'Срок прошёл · ' : 'Выполнить до '}<time dateTime={task.dueAt}>{formatDate(task.dueAt)}</time>
-    </p>}
+    <div className="today-focus-meta"><span className="today-kicker">Ближайшее занятие</span></div>
+    <h2 id="today-action-title">{lesson?.title ?? 'Занятия пока не назначены'}</h2>
+    {lesson && <>
+      <p className="today-lesson-time"><time dateTime={lesson.startsAt}>{dayHeading.format(new Date(lesson.startsAt))}</time> · {lessonRange(lesson)}</p>
+      {instructor && <p className="today-instruction">{userName(data, instructor)}{lesson.substituteId && ' · замена'}</p>}
+      {place && <p className="today-instruction">{place}</p>}
+    </>}
     <div className="today-focus-actions">
-      <Link className="button button-primary today-primary" to={task ? `${base}/homework?task=${encodeURIComponent(task.id)}` : lesson ? lessonPath(lesson) : base + '/library'}>
-        {task ? 'Открыть задание' : lesson ? 'К расписанию' : 'В библиотеку'} <Arrow />
+      <Link className="button button-primary today-primary" to={lesson ? lessonPath(lesson.id) : base + '/schedule'}>
+        {lesson ? 'Открыть занятие' : 'Открыть расписание'} <Arrow />
       </Link>
-      {!task && latestResponse && <Link className="today-link" to={`${base}/homework?task=${encodeURIComponent(latestResponse.homeworkId)}`}>Последняя работа · {submissionStatuses[latestResponse.status]}</Link>}
     </div>
   </section>
 }
 
-function LessonPreview({ lesson, data }: { lesson?: Lesson; data: View }) {
-  const group = data.groups.find(item => item.id === lesson?.groupId)
-  return <section className="today-calendar" aria-labelledby="today-lesson-title">
-    <div className="today-calendar-heading"><h2 id="today-lesson-title">Ближайший урок</h2>
-      <Link to={lessonPath(lesson)} aria-label="Открыть расписание"><Arrow /></Link>
+function HomeworkPreview({ data, lesson }: { data: View; lesson?: Lesson }) {
+  const outstanding = studentHomework(data, 'upcoming', null).filter(item => !item.answer || item.answer.status === 'revise')
+  const linked = lesson && outstanding.find(item => item.task.lessonId === lesson.id)
+  const preparation = linked ?? outstanding[0]
+  const material = lesson && data.materials.find(item => item.lessonId === lesson.id)
+  return <section className="today-calendar today-preparation" aria-labelledby="today-preparation-title">
+    <div className="today-calendar-heading">
+      <h2 id="today-preparation-title">{linked || (!preparation && material) ? 'Подготовка к занятию' : 'Ближайшие задания'}</h2>
+      <Link to={base + '/homework'} aria-label="Открыть дневник"><Arrow /></Link>
     </div>
-    {lesson ? <>
-      <div className="today-calendar-date">
-        <time dateTime={lesson.startsAt} className="today-calendar-number">{dayNumber.format(new Date(lesson.startsAt))}</time>
-        <p><span>{monthAndDay.formatToParts(new Date(lesson.startsAt)).find(part => part.type === 'month')?.value}</span><small>{weekday.format(new Date(lesson.startsAt))} · {time.format(new Date(lesson.startsAt))}</small></p>
-      </div>
-      <h3>{lesson.title}</h3>
-      {group && <p className="today-calendar-context">{group.title}</p>}
-    </> : <p className="today-calendar-context">Предстоящих занятий пока нет.</p>}
+    {preparation ? <>
+      <h3><Link className="today-title-link" to={homeworkPath(preparation.task.id)}>{preparation.task.title}</Link></h3>
+      <p className="today-calendar-context">До <time dateTime={preparation.task.dueAt}>{formatDate(preparation.task.dueAt)}</time></p>
+      <p className="today-calendar-context">{preparation.answer ? 'Посмотрите замечание преподавателя' : 'Выполните работу офлайн'}</p>
+    </> : !material && <p className="today-calendar-context">Новых заданий пока нет.</p>}
+    {material && <Link className="today-link" to={materialPath(material.id)} id={'today-prep-material-' + material.id}>Памятка · {material.title} <Arrow /></Link>}
   </section>
 }
 
@@ -74,6 +69,7 @@ export function Today({ data }: { data: View }) {
     if (typeof returnMaterial !== 'string') return
     const frame = requestAnimationFrame(() => {
       const row = document.getElementById('today-material-' + returnMaterial)
+        ?? document.getElementById('today-prep-material-' + returnMaterial)
       row?.focus({ preventScroll: true })
       row?.scrollIntoView({ block: 'nearest' })
     })
@@ -81,31 +77,23 @@ export function Today({ data }: { data: View }) {
   }, [returnMaterial])
   const group = data.groups[0]
   const lesson = upcoming(data)[0]
-  const task = studentHomework(data, 'upcoming', null).find(item => !item.answer || item.answer.status === 'revise')?.task
   const materials = [...data.materials].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, data.actor.overviewMaterials ?? 3)
   const announcements = data.announcements.slice(0, 3)
-  const review = homeworkResults(data.submissions)
-    .sort((a, b) => (b.reviewedAt ?? b.updatedAt).localeCompare(a.reviewedAt ?? a.updatedAt))[0]
-  const reviewedTask = review && data.homework.find(item => item.id === review.homeworkId)
+  const review = studentReviewHistory(data)[0]
   return <div className="today-workbook">
     <header className="today-masthead">
       <div><h1>Сегодня</h1><p className="today-date">{dayHeading.format(new Date())}</p></div>
       {group && <Link className="today-group" to={base + '/profile'}><strong>{group.title} · {group.level}</strong><span>{userName(data, group.teacherId)}</span></Link>}
     </header>
     <div className="today-spread">
-      <NextAction data={data} lesson={lesson} task={task} />
-      {!task && lesson ? <section className="today-calendar" aria-labelledby="today-plan-title">
-        <div className="today-calendar-heading"><h2 id="today-plan-title">Расписание</h2><Link to={lessonPath(lesson)} aria-label="Открыть расписание"><Arrow /></Link></div>
-        <p className="today-calendar-slot">{dayHeading.format(new Date(lesson.startsAt))}</p>
-        <time className="today-calendar-number" dateTime={lesson.startsAt}>{time.format(new Date(lesson.startsAt))}</time>
-        {group && <p className="today-calendar-context">{group.title}</p>}
-      </section> : <LessonPreview data={data} lesson={lesson} />}
+      <NextLesson data={data} lesson={lesson} />
+      <HomeworkPreview data={data} lesson={lesson} />
     </div>
     <div className="today-index">
       <section aria-labelledby="today-materials-title">
         <div className="today-section-head">
           <h2 id="today-materials-title">Свежие материалы</h2>
-          <Link className="today-link" to={base + '/library'}>В библиотеку <Arrow /></Link>
+          <Link className="today-link" to={base + '/library'}>Все материалы <Arrow /></Link>
         </div>
         {materials.length ? <ul className="today-materials">
           {materials.map(material => <li key={material.id}>
@@ -118,11 +106,12 @@ export function Today({ data }: { data: View }) {
           </li>)}
         </ul> : <Empty>В вашей группе пока нет публикаций.</Empty>}
       </section>
-      <aside className="today-side-notes" aria-label="Новости и баланс">
-        {task && review && reviewedTask && task.id !== reviewedTask.id && <section className="today-news">
+      <aside className="today-side-notes" aria-label="Обратная связь, объявления и баланс">
+        {review && <section className="today-news">
           <div className="today-section-head"><h2>Последняя проверка</h2></div>
-          <article><h3><Link className="today-link" to={base + '/homework?task=' + encodeURIComponent(reviewedTask.id)}>{reviewedTask.title}</Link></h3>
+          <article><h3><Link className="today-link" to={homeworkPath(review.taskId)}>{review.title}</Link></h3>
             <p>{submissionStatuses[review.status]}{review.score === undefined ? '' : ' · ' + review.score + ' из 100'}</p>
+            {review.feedback && <p className="today-latest-feedback">{review.feedback}</p>}
           </article>
         </section>}
         <section className="today-news"><div className="today-section-head">

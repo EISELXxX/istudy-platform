@@ -100,12 +100,13 @@ function MaterialList({ data }: { data: View }) {
   }, [location.state, location.key])
   return <section className="mat-page">
     <header className="mat-heading">
-      <div><h1 id="mat-list-title" tabIndex={-1}>Библиотека</h1><p className="mat-library-group">{data.groups.length === 1 ? data.groups[0].title : isTeacher ? 'Материалы ваших групп' : 'Материалы вашей группы'}</p></div>
+      <div><h1 id="mat-list-title" tabIndex={-1}>{student ? 'Материалы' : 'Библиотека'}</h1><p className="mat-library-group">{data.groups.length === 1 ? data.groups[0].title : isTeacher ? 'Материалы ваших групп' : 'Материалы вашей группы'}</p></div>
       {isTeacher && data.groups.length > 0 && <Link className="button button-primary" to={materialPath(data) + '/new' + suffix}>Новый материал <span aria-hidden="true">＋</span></Link>}
     </header>
     {student && <nav aria-label="Разделы библиотеки" className="cab-links mat-views">
-      <button type="button" className={'button ' + (!savedOnly ? 'button-primary' : 'button-outline')} aria-pressed={!savedOnly} onClick={() => update('saved', '')}>Все материалы</button>
+      <button type="button" className={'button ' + (!savedOnly ? 'button-primary' : 'button-outline')} aria-pressed={!savedOnly} onClick={() => update('saved', '')}>К урокам</button>
       <button type="button" className={'button ' + (savedOnly ? 'button-primary' : 'button-outline')} aria-pressed={savedOnly} onClick={() => update('saved', '1')}>Избранное</button>
+      <Link className="button button-outline" to="/cabinet/student/shared">Файлы центра</Link>
     </nav>}
     <div className="mat-browser">
       <div className="mat-filters">

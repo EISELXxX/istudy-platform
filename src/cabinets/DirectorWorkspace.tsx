@@ -1,13 +1,13 @@
-import { homeworkResults } from './homework-results'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { roleContent, roles, type Role } from '../roles'
-import { DirectorReports } from './DirectorReports'
+import { DataCell, DirectorReports, reportRatio } from './DirectorReports'
 import { DirectorSettings } from './DirectorSettings'
 import { DirectorData } from './DirectorData'
 import type { Branch, SessionGrant } from './admin-model'
-import { localDay, moneyLabel, periodBalance } from './billing'
+import { dayLabel, localDay, moneyLabel } from './billing'
 import type { User, View } from './model'
+import { networkReport } from './network-report'
 import { ActionForm, Empty, Panel, SelectField, TextField, formatDate, userName, valueOf, type Run } from './ui'
 import './director.css'
 
@@ -26,35 +26,41 @@ export function DirectorWorkspace({ data, section, session, run, reset, resettin
 }
 
 function DirectorHome({ data }: { data: View }) {
-  const active = data.users.filter(user => user.role === 'student' && user.status === 'active')
   const today = localDay()
-  const debt = (data.billingPeriods ?? []).map(period => periodBalance(period, data.payments ?? [], today))
-    .filter(item => item.status === 'overdue').reduce((sum, item) => sum + item.balance, 0)
+  const from = today.slice(0, 8) + '01'
+  const { branches, totals } = networkReport(data, from, today, today)
+  const open = totals.expectedMarks - totals.recordedMarks
   return <div className="staff-home">
     <header className="staff-heading"><h1>Управление центром</h1><p>{data.actor.name} · Все филиалы</p></header>
     <div className="staff-desk">
-      <section className="staff-feature staff-feature-manager">
-        <div className="staff-feature-label">Учебный центр</div>
-        <h2>Филиалы и ответственные</h2>
-        <p>Назначьте ответственных менеджеров и обновите данные филиалов для сайта.</p>
-        <Link className="staff-feature-link" to="/cabinet/admin/branches">Открыть филиалы <span aria-hidden="true">→</span></Link>
+      <section className="staff-feature">
+        <div className="staff-feature-label">Журналы завершённых занятий</div>
+        <h2>{!totals.expectedMarks ? 'Нет данных за период' : open > 0 ? 'Не хватает отметок: ' + open : 'Все отметки заполнены'}</h2>
+        <p>{dayLabel(from)} — {dayLabel(today)}{totals.expectedMarks > 0 && ' · Заполнено ' + totals.recordedMarks + ' из ' + totals.expectedMarks}</p>
+        <Link className="staff-feature-link" to="/cabinet/admin/analytics">Открыть отчёт сети <span aria-hidden="true">→</span></Link>
       </section>
       <section className="staff-tools director-shortcuts"><h2>Управление</h2>
-        <Link to="/cabinet/admin/analytics">Финансы и отчёты сети <span aria-hidden="true">→</span></Link>
+        <Link to="/cabinet/admin/branches">Филиалы и ответственные <span aria-hidden="true">→</span></Link>
         <Link to="/cabinet/admin/accounts">Профили и доступ <span aria-hidden="true">→</span></Link>
         <Link to="/cabinet/admin/settings">Учебные программы и витрина <span aria-hidden="true">→</span></Link>
         <Link to="/cabinet/admin/journal">Последние действия <span aria-hidden="true">→</span></Link>
         <Link to="/cabinet/admin/data">Данные и копии <span aria-hidden="true">→</span></Link>
       </section>
     </div>
-    <Panel title="Состояние сети">
-      <dl className="cab-stat-grid org-metrics">
-        <div><dt>Филиалы</dt><dd>{data.branches.length}</dd></div>
-        <div><dt>Учебные группы</dt><dd>{data.groups.length}</dd></div>
-        <div><dt>Активные ученики</dt><dd>{active.length}</dd></div>
-        <div><dt><Link to="/cabinet/admin/analytics">Проверено домашних работ</Link></dt><dd>{homeworkResults(data.submissions).length}</dd></div>
-        <div><dt>Просрочено к оплате</dt><dd>{moneyLabel(debt)}</dd></div>
-      </dl>
+    <Panel title="Филиалы">
+      <p className="cab-muted">По завершённым занятиям с начала месяца. Болезнь заполняет ячейку журнала и исключается из доли посещений.</p>
+      {branches.length ? <table className="org-table org-analytics director-report">
+        <caption className="sr-only">Полнота, посещаемость и текущий состав филиалов</caption>
+        <thead><tr><th scope="col">Филиал</th><th scope="col">Полнота журнала</th><th scope="col">Посещаемость</th>
+          <th scope="col">Активные ученики сейчас</th><th scope="col">Просрочено сейчас</th></tr></thead>
+        <tbody>{branches.map(branch => <tr key={branch.id}>
+          <th scope="row"><Link className="org-link" to={'/cabinet/admin/analytics?branch=' + encodeURIComponent(branch.id)}>{branch.title}</Link></th>
+          <DataCell label="Полнота журнала">{reportRatio(branch.recordedMarks, branch.expectedMarks)}</DataCell>
+          <DataCell label="Посещаемость">{reportRatio(branch.attended, branch.marks)}</DataCell>
+          <DataCell label="Активные ученики сейчас">{branch.active}</DataCell>
+          <DataCell label="Просрочено сейчас">{moneyLabel(branch.overdue)}</DataCell>
+        </tr>)}</tbody>
+      </table> : <Empty>Филиалов пока нет.</Empty>}
     </Panel>
   </div>
 }

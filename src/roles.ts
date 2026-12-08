@@ -6,7 +6,7 @@ export const roleContent = {
     label: 'Ученик',
     title: 'Кабинет ученика',
     name: 'Аян',
-    description: 'Найдите памятку к уроку и отправьте домашнюю работу.',
+    description: 'Смотрите задания, памятки и результаты очной проверки.',
     heading: 'Подготовка к IELTS',
     detail: 'Pre-IELTS · Вечерняя группа',
   },

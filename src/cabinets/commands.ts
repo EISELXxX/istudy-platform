@@ -1,7 +1,7 @@
 import { lessonSubjects, subjectFromTitle } from './lesson-subjects.ts'
 import { executeGroupCheck } from './group-checks.ts'
 import { executeLibrary } from './center-library.ts'
-import { attendanceRoster } from './attendance-roster.ts'
+import { attendanceRoster, canRecordAttendance } from './attendance-roster.ts'
 import type { Role } from '../roles.ts'
 import { requestStudentData } from './privacy.ts'
 import { executeAdmin } from './admin-commands.ts'
@@ -290,6 +290,7 @@ export function execute(data: Data, role: Role, command: Command, now: string, t
       requireRole('teacher')
       const lesson = needed(data.lessons.find(item => item.id === command.lessonId && (item.status === 'completed' || item.status === 'scheduled')), 'Выберите опубликованное занятие.')
       groupFor(lesson.groupId)
+      if (!canRecordAttendance(lesson, Date.parse(now))) throw new Error('Отметки доступны после начала занятия.')
       if (!command.marks.length) throw new Error('Сначала отметьте хотя бы одного ученика.')
       const roster = new Set(attendanceRoster(data, lesson).map(({ id }) => id))
       for (const entry of command.marks) {

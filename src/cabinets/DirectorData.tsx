@@ -59,7 +59,7 @@ export function DirectorData({ data, token, run, reset, resetting }: {
   return <>
     {status && <p className={status.error ? 'cab-error' : 'cab-success'} role={status.error ? 'alert' : 'status'}>{status.text}</p>}
     <Panel title="Резервная копия">
-      <p className="cab-muted">Копия включает учебные записи и вложения. Проверка сверяет контрольную сумму и состав файла.</p>
+      <p className="cab-muted">Копия включает учебные записи и вложения. Проверка сверяет контрольную сумму и состав файла. Импорт данных из копии в демо недоступен.</p>
       <button className="button button-primary" type="button" onClick={saveCopy} disabled={busy}>Скачать резервную копию</button>
       <label className="cab-field director-file">Проверить копию JSON
         <input type="file" accept=".json,application/json" onChange={event => void checkFile(event)} disabled={busy} />
@@ -86,10 +86,10 @@ export function DirectorData({ data, token, run, reset, resetting }: {
         </li>)}</ul>
       </details>}
     </Panel>
-    <Panel title="Исходные демоданные">
-      <p className="cab-muted">Восстанавливает пример для всех филиалов и завершает открытые демосеансы.</p>
+    <Panel title="Сброс демобазы">
+      <p className="cab-muted">Удаляет локальные изменения и загружает исходный пример для всех филиалов. Открытые демосеансы завершаются.</p>
       <button className="button button-outline" type="button" onClick={reset} disabled={resetting}>
-        {resetting ? 'Восстанавливаем…' : 'Восстановить исходные демоданные'}
+        {resetting ? 'Сбрасываем…' : 'Сбросить демобазу'}
       </button>
     </Panel>
   </>

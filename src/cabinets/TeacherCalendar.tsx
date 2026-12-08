@@ -1,5 +1,6 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useRef, type CSSProperties } from 'react'
 import { Link } from 'react-router'
+import { canRecordAttendance } from './attendance-roster'
 import { dateOnly, dayLabel, localDay, shiftDay } from './billing'
 import { calendarEvents, clockMinutes, lessonRange, weekStart } from './calendar-time'
 import { effectiveTeacher } from './schedule-policy'
@@ -37,7 +38,10 @@ export function TeacherCalendar({ data, lessons, params, setQuery }: {
 }) {
   const now = Date.now()
   const today = localDay(now)
-  const target = data.lessons.find(item => item.id === params.get('lesson'))
+  const target = lessons.find(item => item.id === params.get('lesson'))
+  const timeGrid = useRef<HTMLDivElement>(null)
+  const selection = useRef<HTMLElement>(null)
+  const selectedInCalendar = !!target && params.get('focus') === 'calendar'
   const mode = params.get('view') === 'month' || (!params.has('view') && params.has('month')) ? 'month' : 'week'
   const legacyMonth = params.get('month')
   const day = selectedDay(params.get('day') ?? params.get('week') ?? (legacyMonth && legacyMonth + '-01'), target ? localDay(target.startsAt) : today)
@@ -46,18 +50,34 @@ export function TeacherCalendar({ data, lessons, params, setQuery }: {
   const last = shiftDay(shiftMonth(day, 1), -1)
   const days = mode === 'week' ? daysFrom(week, 7) : daysFrom(weekStart(first), 42).filter(value => weekStart(value) <= last)
   const visibleDays = days.map(date => ({ date, events: calendarEvents(lessons, date) }))
+  const agendaDays = visibleDays.map(({ date, events }) => ({ date,
+    events: events.filter(({ lesson }) => localDay(lesson.startsAt) === date),
+  })).filter(({ events }) => events.length)
   const groupIds = new Set([...data.groups.map(group => group.id), ...data.lessons.map(lesson => lesson.groupId)])
   const hues = new Map([...groupIds].sort().map((id, index) => [id, (colorFor(data.actor.id) + index * 137.508) % 360]))
   const events = visibleDays.flatMap(item => item.events)
   const from = Math.floor(Math.min(8 * 60, ...events.map(item => item.start)) / 60) * 60
   const to = Math.ceil(Math.max(20 * 60, ...events.map(item => item.end)) / 60) * 60
   const hours = Array.from({ length: (to - from) / 60 }, (_, index) => from / 60 + index)
-  const viewQuery = (value: string, view = mode, lessonId?: string) => {
+  const focusStart = (events.find(event => event.lesson.id === target?.id) ?? events[0])?.start
+  useEffect(() => {
+    const grid = timeGrid.current
+    const hour = grid?.querySelector('.calendar-hours span')?.getBoundingClientRect().height
+    if (grid && hour) grid.scrollTop = Math.max(0, ((focusStart ?? from) - from - 60) / 60) * hour
+  }, [week, mode, focusStart, from])
+  useEffect(() => {
+    if (!selectedInCalendar) return
+    selection.current?.focus({ preventScroll: true })
+    selection.current?.scrollIntoView({ block: 'nearest' })
+  }, [selectedInCalendar, target?.id])
+
+  const viewQuery = (value: string, view = mode, lessonId?: string, showInCalendar = false) => {
     const query = new URLSearchParams(params)
-    for (const key of ['month', 'week', 'lesson']) query.delete(key)
+    for (const key of ['month', 'week', 'lesson', 'focus']) query.delete(key)
     query.set('view', view)
     query.set('day', value)
     if (lessonId) query.set('lesson', lessonId)
+    if (showInCalendar) query.set('focus', 'calendar')
     return '?' + query
   }
   const navigate = (count: number) => viewQuery(mode === 'week' ? shiftDay(week, 7 * count) : shiftMonth(first, count))
@@ -69,15 +89,19 @@ export function TeacherCalendar({ data, lessons, params, setQuery }: {
     const label = [range, lesson.title, groupTitle, teacher && userName(data, teacher),
       lesson.status !== 'scheduled' ? lessonStatuses[lesson.status] : ''].filter(Boolean).join(' · ')
     const hue = hues.get(lesson.groupId) ?? 252
-    return <Link key={lesson.id} to={viewQuery(day, mode, lesson.id)}
+    return <Link key={lesson.id} to={viewQuery(day, mode, lesson.id, true)}
       className={'teacher-event' + (position ? ' is-timed' : '')}
-      aria-label={label} title={label} data-status={lesson.status} data-compact={compact}
+      aria-current={lesson.id === target?.id ? 'true' : undefined} aria-label={label} title={label}
+      data-status={lesson.status} data-compact={compact}
       style={{ ...position, backgroundColor: 'hsl(' + hue + ' 74% 93%)', borderInlineStartColor: 'hsl(' + hue + ' 57% 43%)' }}>
       <span className="calendar-event-time">{range}</span>
       <strong>{lesson.title}</strong>
       <small>{groupTitle}{lesson.status !== 'scheduled' && ' · ' + lessonStatuses[lesson.status]}</small>
     </Link>
   }
+  const targetGroup = target && (data.groups.find(group => group.id === target.groupId)
+    ?? data.lessonGroups?.find(group => group.id === target.groupId))
+  const targetTeacher = target && effectiveTeacher(target, targetGroup)
   return <Panel title="Календарь занятий">
     <div className="teacher-toolbar calendar-toolbar">
       <nav className="student-week-nav" aria-label="Период календаря">
@@ -99,7 +123,23 @@ export function TeacherCalendar({ data, lessons, params, setQuery }: {
         </nav>
       </div>
     </div>
-    {mode === 'week' ? <div className="calendar-week" tabIndex={0} role="region" aria-label="Календарь по времени">
+    <p className="cab-muted calendar-zone">Время Казахстана · UTC+5</p>
+    {target && <section ref={selection} className="calendar-selection" tabIndex={-1} aria-label="Выбранное занятие">
+      <div>
+        <strong>{target.title}</strong>
+        <p>{dayLabel(localDay(target.startsAt))} · <time dateTime={target.startsAt}>{lessonRange(target)}</time></p>
+        <p>{groupName(data, target.groupId)}{targetTeacher && ' · ' + userName(data, targetTeacher)} · {lessonStatuses[target.status]}</p>
+      </div>
+      <div className="calendar-selection-actions">
+        <Link className="button button-outline" to={viewQuery(day, mode, target.id)}>Открыть занятие</Link>
+        {data.attendanceRosters?.[target.id] && <Link className="button button-outline"
+          to={'/cabinet/teacher/attendance?' + new URLSearchParams({ group: target.groupId, lesson: target.id })}>
+          {canRecordAttendance(target, now) ? 'Отметить посещаемость' : 'Открыть журнал'}
+        </Link>}
+        <Link className="button button-outline" to={viewQuery(day)}>Снять выбор</Link>
+      </div>
+    </section>}
+    {mode === 'week' ? <div className="calendar-week" ref={timeGrid} tabIndex={0} role="region" aria-label="Календарь по времени">
       <div className="calendar-week-head"><span>UTC+5</span>
         {visibleDays.map(({ date }, index) => <div key={date} data-today={date === today}>
           <span>{weekdays[index]}</span>
@@ -122,11 +162,11 @@ export function TeacherCalendar({ data, lessons, params, setQuery }: {
       {weekdays.map(label => <div className="teacher-weekday" key={label}>{label}</div>)}
       {visibleDays.map(({ date, events }) => <div className="teacher-day" key={date} data-outside={date < first || date > last}>
         <time dateTime={date} aria-current={date === today ? 'date' : undefined} aria-label={dayLabel(date)}>{Number(date.slice(-2))}</time>
-        {events.map(({ lesson }) => eventLink(lesson))}
+        {events.filter(({ lesson }) => localDay(lesson.startsAt) === date).map(({ lesson }) => eventLink(lesson))}
       </div>)}
     </div>}
     <div className="teacher-agenda">
-      {events.length ? visibleDays.filter(item => item.events.length).map(({ date, events }) => <section key={date}>
+      {agendaDays.length ? agendaDays.map(({ date, events }) => <section key={date}>
         <h4>{dayLabel(date)}</h4>{events.map(({ lesson }) => eventLink(lesson))}
       </section>) : <Empty>В этом периоде занятий нет.</Empty>}
     </div>

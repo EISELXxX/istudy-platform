@@ -1,6 +1,6 @@
 import { CenterFiles } from './CenterFiles'
 import { useEffect, useRef, useState } from 'react'
-import { Navigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useSearchParams } from 'react-router'
 import { StudentDataRequests } from './DirectorData'
 import { SharedLibrary } from './DirectorSettings'
 import { DirectorWorkspace } from './DirectorWorkspace'
@@ -27,7 +27,7 @@ function url(role: Role, section = '') {
   return cabinetPath(role) + (section ? `/${section}` : '')
 }
 
-export function Workspace({ role, session, section, leave }: { role: Role; session: SessionGrant; section: string; leave: (message?: string) => void }) {
+export function Workspace({ role, session, section, animateEntry, consumeEntry, leave }: { role: Role; session: SessionGrant; section: string; animateEntry: boolean; consumeEntry: () => void; leave: (message?: string) => void }) {
   const [data, setData] = useState<View>()
   const [error, setError] = useState('')
   const [refreshCount, setRefreshCount] = useState(0)
@@ -77,11 +77,11 @@ export function Workspace({ role, session, section, leave }: { role: Role; sessi
   }
 
   async function reset() {
-    if (!window.confirm('Восстановить исходные данные всех филиалов? Все локальные изменения и сеансы будут удалены.')) return
+    if (!window.confirm('Сбросить демобазу всех филиалов? Будет загружен исходный пример. Все локальные изменения и сеансы будут удалены.')) return
     setResetting(true)
     try {
       await cabinetStore.reset(role, session.token)
-      leave('Исходные демоданные восстановлены. Войдите снова.')
+      leave('Демобаза сброшена до исходного примера. Войдите снова.')
     } catch {
       setError('Не удалось сбросить данные. Попробуйте снова.')
     } finally {
@@ -92,7 +92,7 @@ export function Workspace({ role, session, section, leave }: { role: Role; sessi
   if (!label) return <Navigate replace to={url(role)} />
   const ownHeading = activeSection === 'library' || !section
   const title = !section && role !== 'student' ? roleContent[role].title : label
-  return <WorkshopShell role={role} data={data} section={activeSection} title={title} leave={() => leave()}>
+  return <WorkshopShell role={role} data={data} section={activeSection} title={title} animateEntry={animateEntry} consumeEntry={consumeEntry} leave={() => leave()}>
     {(!ownHeading || !data) && <h1>{title}</h1>}
     {error && <div className="cab-error" role="alert">
       <p>{error}</p>
@@ -112,6 +112,11 @@ function CabinetContent({ section, data, run }: { section: string; data: View; r
     case 'schedule': return <Schedule data={data} run={run} />
     case 'lessons': return <Schedule data={data} run={run} history />
     case 'shared': return <>
+      {data.actor.role === 'student' && <nav className="cab-links mat-views" aria-label="Разделы материалов">
+        <Link className="button button-outline" to="/cabinet/student/library">К урокам</Link>
+        <Link className="button button-outline" to="/cabinet/student/library?saved=1">Избранное</Link>
+        <Link className="button button-primary" to="/cabinet/student/shared" aria-current="page">Файлы центра</Link>
+      </nav>}
       <CenterFiles data={data} run={run} />
       {data.actor.role === 'teacher' && <SharedLibrary data={data} run={run} />}
     </>

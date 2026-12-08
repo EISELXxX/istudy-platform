@@ -35,12 +35,14 @@ export function networkReport(data: View, from: string, to: string, today = loca
     return {
       id: branch.id, title: branch.title, paid: report.paymentTotal, overdue, inquiries: cohort.length, converted,
       active: report.activeStudents, completed: report.completedLessons, attended: report.attended, marks: report.marks,
+      recordedMarks: report.recordedMarks, expectedMarks: report.expectedMarks,
       groups: report.groups, teachers: report.teachers, credits: report.credits, debits: report.debits,
     }
   })
   const totals = branches.reduce((total, branch) => ({
     paid: total.paid + branch.paid, overdue: total.overdue + branch.overdue, active: total.active + branch.active,
     inquiries: total.inquiries + branch.inquiries, converted: total.converted + branch.converted, completed: total.completed + branch.completed,
-  }), { paid: 0, overdue: 0, active: 0, inquiries: 0, converted: 0, completed: 0 })
+    recordedMarks: total.recordedMarks + branch.recordedMarks, expectedMarks: total.expectedMarks + branch.expectedMarks,
+  }), { paid: 0, overdue: 0, active: 0, inquiries: 0, converted: 0, completed: 0, recordedMarks: 0, expectedMarks: 0 })
   return { branches, totals }
 }

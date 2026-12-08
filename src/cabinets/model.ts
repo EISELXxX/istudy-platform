@@ -164,7 +164,15 @@ export interface Data {
   notifications?: NotificationPolicy
 }
 
-export type View = Omit<Data, 'sessions'> & { actor: User; lessonGroups?: Group[]; sessions?: SessionSummary[]; attendanceRosters?: Record<string, AttendanceParticipant[]> }
+export type View = Omit<Data, 'sessions'> & { actor: User; lessonGroups?: Group[]; sessions?: SessionSummary[]; attendanceRosters?: Record<string, AttendanceParticipant[]>; studentHomeworkHistory?: StudentHomeworkResult[] }
+export interface StudentHomeworkResult {
+  taskId: string
+  title: string
+  reviewedAt: string
+  status: Review
+  score?: number
+  feedback?: string
+}
 type TitleBody = { title: string; body: string }
 
 export type Command =

@@ -10,6 +10,7 @@ import './manager-reports.css'
 export function ManagerAnalytics({ data, run }: { data: View; run: Run }) {
   const [params] = useSearchParams()
   const feedback = params.get('tab') === 'feedback'
+  const unreadOnly = feedback && params.get('status') === 'new'
   const unread = data.feedback?.filter(item => !item.reviewedAt).length ?? 0
   return <>
     <nav className="manager-no-print cab-links" aria-label="Разделы аналитики">
@@ -18,7 +19,7 @@ export function ManagerAnalytics({ data, run }: { data: View; run: Run }) {
         Отзывы{unread > 0 ? ' · ' + unread : ''}
       </Link>
     </nav>
-    {feedback ? <FeedbackInbox data={data} run={run} /> : <BranchReportPanel data={data} />}
+    {feedback ? <FeedbackInbox data={data} run={run} unreadOnly={unreadOnly} /> : <BranchReportPanel data={data} />}
   </>
 }
 
@@ -30,11 +31,12 @@ function BranchReportPanel({ data }: { data: View }) {
   const valid = Boolean(from && to && from <= to)
   const report = valid ? branchReport(data, from, to) : null
   const retention = valid ? retentionSummary(data, from, to, today) : null
-  const attendance = report?.marks ? report.attended + ' / ' + report.marks : 'Нет отметок'
+  const attendance = report?.marks ? report.attended + ' / ' + report.marks : 'Нет данных'
   const branch = data.branches[0]?.title ?? 'Филиал'
   const metrics = report ? [
     ['Активные ученики сейчас', report.activeStudents], ['Завершено занятий', report.completedLessons],
     ['Отменено занятий', report.cancelledLessons], ['Посещено из отмеченных', attendance],
+    ['Заполнено отметок журнала', report.expectedMarks ? report.recordedMarks + ' / ' + report.expectedMarks : 'Нет данных'],
     ['Выполнено работ', report.accepted], ['Заявок', report.newLeads], ['Зачислений из заявок', report.enrollments],
     ['Внесено (₸)', report.paymentTotal], ['Начислено iCoins', report.credits], ['Списано iCoins', report.debits],
   ] as const : []
@@ -50,7 +52,8 @@ function BranchReportPanel({ data }: { data: View }) {
       rows.push(['Группы', group.title, 'Учеников в группе сейчас', group.students],
         ['Группы', group.title, 'Завершено занятий', group.completed],
         ['Группы', group.title, 'Опубликовано материалов', group.materials],
-        ['Группы', group.title, 'Посещено из отмеченных', group.attended + ' / ' + group.marks],
+        ['Группы', group.title, 'Посещено из отмеченных', group.marks ? group.attended + ' / ' + group.marks : 'Нет данных'],
+        ['Группы', group.title, 'Заполнено отметок журнала', group.expectedMarks ? group.recordedMarks + ' / ' + group.expectedMarks : 'Нет данных'],
         ['Группы', group.title, 'Выполнено работ', group.accepted],
         ['Группы', group.title, 'Средний балл', group.average ?? 'Нет оценок'])
     }
@@ -88,14 +91,15 @@ function BranchReportPanel({ data }: { data: View }) {
         </dl>
       </Panel>
       <Panel title="Успеваемость и посещаемость групп">
-        <p className="cab-muted">В среднем балле учитываются выполненные работы с оценкой. Посещаемость берётся из заполненного журнала.</p>
+        <p className="cab-muted">Посещаемость и полнота журнала относятся к завершённым занятиям. Болезнь учитывается в полноте журнала и исключается из доли посещений. В среднем балле учитываются выполненные работы с оценкой.</p>
         {report.groups.length ? <table className="org-table org-analytics">
           <caption className="sr-only">Группы, посещаемость, выполненные работы и средний балл</caption>
-          <thead><tr><th scope="col">Группа</th><th scope="col">Ученики сейчас</th><th scope="col">Посещено</th><th scope="col">Выполнено работ</th><th scope="col">Средний балл</th></tr></thead>
+          <thead><tr><th scope="col">Группа</th><th scope="col">Ученики сейчас</th><th scope="col">Журнал</th><th scope="col">Посещено</th><th scope="col">Выполнено работ</th><th scope="col">Средний балл</th></tr></thead>
           <tbody>{report.groups.map(group => <tr key={group.id}>
             <th scope="row">{group.title}<small className="manager-table-meta">Уроков · {group.completed} · Материалов · {group.materials}</small></th>
             <td><span className="org-mobile-label">Ученики сейчас · </span>{group.students}</td>
-            <td><span className="org-mobile-label">Посещено · </span>{group.marks ? group.attended + ' / ' + group.marks : 'Нет отметок'}</td>
+            <td><span className="org-mobile-label">Журнал · </span>{group.expectedMarks ? group.recordedMarks + ' / ' + group.expectedMarks : 'Нет данных'}</td>
+            <td><span className="org-mobile-label">Посещено · </span>{group.marks ? group.attended + ' / ' + group.marks : 'Нет данных'}</td>
             <td><span className="org-mobile-label">Выполнено · </span>{group.accepted}</td>
             <td><span className="org-mobile-label">Средний балл · </span>{group.average === undefined ? 'Нет оценок' : group.average + ' из 100'}</td>
           </tr>)}</tbody>
@@ -124,16 +128,20 @@ function BranchReportPanel({ data }: { data: View }) {
   </>
 }
 
-function FeedbackInbox({ data, run }: { data: View; run: Run }) {
-  const feedback = data.feedback ?? []
+function FeedbackInbox({ data, run, unreadOnly }: { data: View; run: Run; unreadOnly: boolean }) {
+  const feedback = (data.feedback ?? []).filter(item => !unreadOnly || !item.reviewedAt)
   return <Panel title="Отзывы учеников">
+    <nav className="cab-links" aria-label="Состояние отзывов">
+      <Link className="text-link" to="?tab=feedback" aria-current={unreadOnly ? undefined : 'page'}>Все отзывы</Link>
+      <Link className="text-link" to="?tab=feedback&status=new" aria-current={unreadOnly ? 'page' : undefined}>Без отметки о рассмотрении</Link>
+    </nav>
     {feedback.length ? feedback.map(item => <article className="cab-record" key={item.id}>
       <h3>{feedbackCategories[item.category]} · {item.rating} из 5</h3>
       <p className="cab-muted">{userName(data, item.studentId)}{item.groupId ? ' · ' + groupName(data, item.groupId) : ''} · {formatDate(item.createdAt)}</p>
       <p className="cab-text">{item.body}</p>
       {item.reviewedAt ? <p className="cab-muted">Рассмотрен · {formatDate(item.reviewedAt)}</p>
         : <ActionForm run={run} button="Отметить рассмотренным" command={() => ({ type: 'feedback-reviewed', id: item.id })}>{null}</ActionForm>}
-    </article>) : <Empty>Отзывов пока нет.</Empty>}
+    </article>) : <Empty>{unreadOnly ? 'Все отзывы рассмотрены.' : 'Отзывов пока нет.'}</Empty>}
   </Panel>
 }
 

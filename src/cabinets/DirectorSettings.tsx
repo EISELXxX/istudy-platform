@@ -107,7 +107,7 @@ function SiteSettings({ data, run }: { data: View; run: Run }) {
   const site = data.site ?? defaultSite
   return <>
     <Panel title="Публичная страница">
-      <p className="cab-muted">Демо-тексты обновляются на главной в этом браузере.</p>
+      <p className="cab-muted">Изменения действуют в локальном предпросмотре главной в этом браузере.</p>
       <ActionForm run={run} button="Сохранить тексты сайта" command={form => ({
         type: 'admin-site', lead: valueOf(form, 'lead'), contacts: valueOf(form, 'contacts'),
       })}>

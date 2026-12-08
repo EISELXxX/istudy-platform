@@ -141,7 +141,8 @@ test('concurrent different withdrawals cannot both spend the same balance', asyn
   await second.close()
 })
 
-test('manager scheduling, attendance and group announcements are shared across roles', async () => {
+test('manager scheduling, attendance and group announcements are shared across roles', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-07T13:00:00Z') })
   const store = createCabinetStore('organisation-test')
   await store.run('manager', { type: 'group', title: 'Утренняя группа', teacherId: 'mira', courseId: 'pre-ielts', level: 'B2' })
   const group = (await store.read('manager')).groups.find(item => item.title === 'Утренняя группа')!
@@ -149,6 +150,7 @@ test('manager scheduling, attendance and group announcements are shared across r
   await store.run('manager', { type: 'lesson', groupId: group.id, title: 'Reading practice', body: '', startsAt: '2030-08-10T12:00:00Z', status: 'scheduled' })
   const lesson = (await store.read('student')).lessons.find(item => item.title === 'Reading practice')!
   assert.ok((await store.read('teacher')).lessons.some(item => item.id === lesson.id))
+  t.mock.timers.setTime(Date.parse(lesson.startsAt))
   await store.run('teacher', { type: 'attendance', lessonId: lesson.id, marks: [{ studentId: 'ayan', status: 'present' }] })
   assert.ok((await store.read('manager')).attendance.some(mark => mark.lessonId === lesson.id && mark.studentId === 'ayan'))
   await store.run('teacher', { type: 'announcement', groupId: group.id, title: 'Повторяем Reading', body: 'Прочитайте памятку.' })

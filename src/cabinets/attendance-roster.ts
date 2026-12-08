@@ -2,6 +2,10 @@ import type { Data, Lesson, User } from './model.ts'
 
 export type AttendanceParticipant = Pick<User, 'id' | 'name'>
 
+export function canRecordAttendance(lesson: Pick<Lesson, 'status' | 'startsAt'>, now: number) {
+  return (lesson.status === 'scheduled' || lesson.status === 'completed') && Date.parse(lesson.startsAt) <= now
+}
+
 export function attendanceRoster(
   data: Pick<Data, 'groups' | 'enrollments' | 'attendance' | 'users'>,
   lesson: Pick<Lesson, 'id' | 'groupId' | 'startsAt'>,

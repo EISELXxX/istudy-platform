@@ -33,11 +33,14 @@ function rememberSession(session: SessionGrant | null) {
 export function App() {
   const [session, setSession] = useState<SessionGrant | null>(readSession)
   const [notice, setNotice] = useState('')
+  const [entrySessionId, setEntrySessionId] = useState<string>()
   const navigate = useNavigate()
+  const consumeEntry = useCallback(() => setEntrySessionId(undefined), [])
 
   async function signIn(userId: string) {
     const next = await cabinetStore.signIn(userId, session?.token)
     setSession(next)
+    setEntrySessionId(next.id)
     setNotice('')
     rememberSession(next)
     navigate(cabinetPath(next.role))
@@ -46,6 +49,7 @@ export function App() {
   const signOut = useCallback((message?: string) => {
     rememberSession(null)
     setSession(null)
+    setEntrySessionId(undefined)
     setNotice(message ?? '')
     if (session?.token) void cabinetStore.signOut(session.token).catch(() => {})
     navigate('/login', { replace: Boolean(message) })
@@ -55,7 +59,7 @@ export function App() {
     <Routes>
       <Route index element={<Home />} />
       <Route path="/login" element={<Login signIn={signIn} notice={notice} />} />
-      <Route path="/cabinet/:role/*" element={<CabinetRoute session={session} leave={signOut} />} />
+      <Route path="/cabinet/:role/*" element={<CabinetRoute session={session} animateEntry={!!session && session.id === entrySessionId} consumeEntry={consumeEntry} leave={signOut} />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   )
@@ -137,13 +141,13 @@ function Login({ signIn, notice }: { signIn: (userId: string) => Promise<void>; 
   </PublicPage>
 }
 
-function CabinetRoute({ session, leave }: { session: SessionGrant | null; leave: (message?: string) => void }) {
+function CabinetRoute({ session, animateEntry, consumeEntry, leave }: { session: SessionGrant | null; animateEntry: boolean; consumeEntry: () => void; leave: (message?: string) => void }) {
   const { role, '*': section = '' } = useParams()
   const requestedRole = roleFromPath(`/cabinet/${role}`)
   if (!requestedRole) return <NotFound />
   if (!session || !canOpenCabinet(session.role, requestedRole)) return <Navigate to="/login" replace />
   return <Suspense fallback={<p className="container interior" role="status">Открываем кабинет…</p>}>
-    <Workspace key={session.id} role={requestedRole} session={session} section={section} leave={leave} />
+    <Workspace key={session.id} role={requestedRole} session={session} section={section} animateEntry={animateEntry} consumeEntry={consumeEntry} leave={leave} />
   </Suspense>
 }
 

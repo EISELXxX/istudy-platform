@@ -144,3 +144,23 @@
   .today-focus .today-focus-meta,.today-workbook .today-focus h2 { max-width: 67%; }
   .today-instruction { padding-right: min(22%,5rem); }
 }
+
+.today-workbook .today-lesson-time { margin: 0 0 .4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.today-lesson-time::first-letter { text-transform: uppercase; }
+.today-workbook .today-preparation h3 { align-self: start; margin: 1rem 0 .25rem; }
+.today-preparation .today-title-link { color: inherit; }
+.today-latest-feedback { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .today-calendar.today-preparation { display: flex; }
+  .today-workbook .today-preparation h3 { margin-top: .4rem; }
+  .today-preparation .today-calendar-context { margin-top: .3rem; }
+}
+
+@keyframes today-arrive {
+  from { transform: translateY(4px); }
+  to { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ws-content .today-workbook :is(.today-spread, .today-index) { animation-name: today-arrive; }
+}

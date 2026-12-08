@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { dayLabel, localDay, moneyLabel, paymentStatuses, periodBalance, shiftDay } from './billing'
 import type { BillingPeriod, View } from './model'
@@ -7,7 +6,14 @@ import { ActionForm, Empty, Panel, SelectField, TextField, userName, valueOf, ty
 export function BillingDesk({ data, run }: { data: View; run: Run }) {
   const [params, setParams] = useSearchParams()
   const studentId = params.get('student') ?? ''
-  const [paymentFilter, setPaymentFilter] = useState('')
+  const statusParam = params.get('payment') ?? ''
+  const paymentFilter = Object.hasOwn(paymentStatuses, statusParam) ? statusParam : ''
+  function setFilter(key: 'student' | 'payment', value: string) {
+    const next = new URLSearchParams(params)
+    if (value) next.set(key, value)
+    else next.delete(key)
+    setParams(next, { replace: true })
+  }
   const periods = data.billingPeriods ?? []
   const payments = data.payments ?? []
   const today = localDay()
@@ -22,7 +28,7 @@ export function BillingDesk({ data, run }: { data: View; run: Run }) {
         <div><dt>Внесено</dt><dd>{moneyLabel(payments.reduce((total, payment) => total + payment.amount, 0))}</dd></div>
         <div><dt>Просрочено к оплате</dt><dd>{moneyLabel(debt)}</dd></div>
       </dl>
-      <p className="cab-muted">Учёт внесённых сумм в демо. Пауза периода сохраняет остаток и срок оплаты.</p>
+      <p className="cab-muted">Суммы вносятся вручную. Платежи через платформу не проводятся. Пауза периода сохраняет остаток и срок оплаты.</p>
     </Panel>
     {candidates.length > 0 && <details className="staff-creation"><summary>Добавить период обучения</summary>
       <PeriodEditor key={studentId} data={data} run={run} preferredStudent={selectedStudent} />
@@ -30,13 +36,13 @@ export function BillingDesk({ data, run }: { data: View; run: Run }) {
     <Panel title="Периоды и платежи">
       <div className="cab-filter org-filter">
         <label className="cab-field">Ученик
-          <select aria-label="Фильтр оплаты по ученику" value={studentId} onChange={event => setParams(event.target.value ? { student: event.target.value } : {}, { replace: true })}>
+          <select aria-label="Фильтр оплаты по ученику" value={studentId} onChange={event => setFilter('student', event.target.value)}>
             <option value="">Все ученики</option>
             {data.users.filter(user => user.role === 'student').map(user => <option key={user.id} value={user.id}>{user.name}</option>)}
           </select>
         </label>
         <label className="cab-field">Оплата
-          <select aria-label="Фильтр по оплате" value={paymentFilter} onChange={event => setPaymentFilter(event.target.value)}>
+          <select aria-label="Фильтр по оплате" value={paymentFilter} onChange={event => setFilter('payment', event.target.value)}>
             <option value="">Все состояния</option>
             {Object.entries(paymentStatuses).map(([status, title]) => <option key={status} value={status}>{title}</option>)}
           </select>
