@@ -1,0 +1,29 @@
+.student-week-nav {
+  display: grid;
+  grid-template-columns: 44px minmax(0, max-content) 44px;
+  justify-content: start;
+  gap: .45rem;
+}
+
+.student-week-nav .button {
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding-inline: .55rem;
+  justify-content: center;
+  text-align: center;
+}
+
+.student-schedule-views { margin-bottom: 1rem; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .student-schedule-views .button { padding-inline: .68rem; }
+}
+
+.student-task-filter {
+  max-width: 16rem;
+  margin-bottom: .8rem;
+}
+
+.cab-item summary .student-task-overdue {
+  color: var(--ist-color-warning);
+  font-weight: 700;
+}
