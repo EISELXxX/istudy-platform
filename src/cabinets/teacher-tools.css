@@ -1,0 +1,287 @@
+.teacher-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: .75rem 1.25rem;
+  margin-block: .6rem 1rem;
+}
+.teacher-toolbar > label { min-inline-size: min(16rem, 100%); }
+.teacher-toolbar .student-week-nav { margin: 0; }
+.cab-form:has(.attendance-layout) { max-width: none; min-width: 0; }
+.attendance-layout { display: grid; gap: .75rem; min-width: 0; }
+.attendance-lesson-tools, .attendance-draft {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: .55rem .8rem;
+}
+.attendance-lesson-tools .cab-field { flex: 1 1 13rem; min-width: 0; max-width: 28rem; }
+.attendance-layout :is(.attendance-lesson-note, .attendance-draft p) { margin: 0; }
+.attendance-lesson-note a { color: var(--ist-color-brand); font-weight: 700; }
+.attendance-draft { align-items: center; }
+.attendance-single { display: none; }
+.teacher-scroll { overflow: auto; border: 1px solid var(--ist-color-border); border-radius: .85rem; }
+.teacher-attendance { border-collapse: separate; border-spacing: 0; width: 100%; text-align: start; }
+.teacher-attendance :is(th,td) { padding: .65rem .7rem; border: solid var(--ist-color-border); border-width: 0 1px 1px 0; }
+.teacher-attendance tr > :last-child { border-inline-end: 0; }
+.teacher-attendance tbody tr:last-child > * { border-block-end: 0; }
+.teacher-attendance thead th { background: var(--ist-color-surface-subtle); text-align: start; vertical-align: top; }
+.teacher-attendance th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--ist-color-surface-subtle);
+  min-inline-size: 8rem;
+}
+.teacher-attendance time { display: block; font-weight: 700; }
+.teacher-attendance th[data-selected="true"] { background: var(--ist-color-nav-active); }
+.attendance-clock { display: block; color: var(--ist-color-text-muted); font-variant-numeric: tabular-nums; }
+.teacher-attendance th a { font-size: .8rem; font-weight: 400; color: var(--ist-color-brand); }
+.teacher-attendance td { min-inline-size: 9.6rem; }
+.attendance-mark {
+  inline-size: 100%;
+  min-block-size: var(--ist-control-min);
+  border: 1px solid var(--ist-color-input-border);
+  border-radius: .55rem;
+  background: var(--ist-color-surface);
+  color: var(--ist-color-text);
+  font: inherit;
+  padding-inline: .45rem;
+}
+.attendance-mark[data-changed="true"] { border-color: var(--ist-color-brand); }
+.attendance-layout [data-mark="present"] { background: var(--ist-color-success-soft); color: var(--ist-color-success); }
+.attendance-layout [data-mark="absent"] { background: var(--ist-color-danger-soft); color: var(--ist-color-danger); }
+.attendance-layout [data-mark="sick"] { background: var(--ist-color-info-soft); color: var(--ist-color-info); }
+.attendance-layout [data-mark="late"] { background: var(--ist-color-warning-soft); color: var(--ist-color-warning); }
+.attendance-readonly { display: inline-block; padding: .3rem .5rem; border-radius: var(--ist-radius-pill); color: var(--ist-color-text-muted); }
+
+.calendar-title { margin: .9rem 0; }
+.calendar-title::first-letter { text-transform: uppercase; }
+.teacher-month {
+  display: grid;
+  grid-template-columns: repeat(7,minmax(0,1fr));
+  gap: 1px;
+  background: var(--ist-color-border);
+  border: 1px solid var(--ist-color-border);
+  border-radius: .85rem;
+  overflow: hidden;
+}
+.teacher-weekday { background: var(--ist-color-surface-subtle); padding: .45rem; font-weight: 700; font-size: .85rem; }
+.teacher-day { background: var(--ist-color-surface); min-width: 0; min-height: 6.2rem; padding: .3rem; }
+.teacher-day[data-outside="true"] { background: var(--ist-color-surface-subtle); color: var(--ist-color-text-muted); }
+.teacher-day time { display: grid; place-items: center; inline-size: 1.65rem; aspect-ratio: 1; font-size: .85rem; }
+.teacher-day time[aria-current] { background: var(--ist-color-brand); color: white; border-radius: 50%; }
+.teacher-event {
+  display: grid;
+  gap: .12rem;
+  margin-block: .3rem;
+  padding: .3rem .45rem;
+  border-inline-start: .2rem solid;
+  border-radius: .4rem;
+  color: var(--ist-color-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+  min-block-size: var(--ist-control-min);
+  font-size: .78rem;
+}
+.teacher-event:hover { text-decoration: underline; }
+.teacher-event small { font-size: .73rem; }
+.teacher-agenda { display: none; }
+.teacher-agenda h4 { margin-block: .85rem .35rem; }
+
+.teacher-notice-grid, .teacher-folder-grid {
+  display: grid;
+  list-style: none;
+  margin-block: .9rem 0;
+  padding: 0;
+  gap: .8rem;
+}
+.teacher-notice-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.teacher-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: start;
+  gap: .4rem;
+  width: 100%;
+  height: 100%;
+  min-height: 10rem;
+  aspect-ratio: 1;
+  padding: clamp(.8rem,1.4vw,1.15rem);
+  background: var(--ist-color-surface-subtle);
+  color: var(--ist-color-text);
+  border: 1px solid var(--ist-color-border);
+  border-radius: 1rem;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  transition: background-color var(--ist-motion-normal), transform var(--ist-motion-reveal) var(--ist-ease-standard);
+}
+.teacher-notice :is(strong, .teacher-notice-excerpt) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.teacher-notice:hover { background: var(--ist-color-nav-active); }
+.teacher-notice-excerpt { color: var(--ist-color-text-muted); font-size: .85rem; }
+.teacher-notice small { margin-block-start: auto; }
+.teacher-notice-icon { color: var(--ist-color-brand); }
+.teacher-notice-dialog {
+  width: min(36rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  padding: clamp(1rem, 3vw, 2rem);
+  color: var(--ist-color-text);
+  background: var(--ist-color-surface);
+  border: 1px solid var(--ist-color-border);
+  border-radius: 1.2rem;
+  box-shadow: var(--ist-shadow-overlay);
+  overflow-wrap: anywhere;
+}
+.teacher-notice-dialog::backdrop { background: rgb(11 12 55 / 40%); }
+.teacher-notice-dialog p { margin-block: .7rem; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .teacher-notice:hover { transform: translateY(-2px); }
+}
+.teacher-folder-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr)); }
+.teacher-folder-grid a {
+  display: flex;
+  align-items: flex-start;
+  gap: .65rem;
+  color: var(--ist-color-text);
+  background: var(--ist-color-surface-subtle);
+  padding: .85rem;
+  border: 1px solid var(--ist-color-border);
+  border-radius: .8rem;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.teacher-folder-grid a:hover { background: var(--ist-color-nav-active); }
+.teacher-folder-grid svg { color: var(--ist-color-brand); flex-shrink: 0; }
+.teacher-folder-grid small { display: block; color: var(--ist-color-text-muted); }
+.teacher-file-search { margin-block-start: .75rem; max-width: 24rem; }
+.teacher-file { display: flex; align-items: center; gap: .65rem; min-width: 0; overflow-wrap: anywhere; }
+.teacher-file img { object-fit: cover; border-radius: .5rem; }
+.teacher-files > li { flex-wrap: wrap; }
+.teacher-files > li > details { min-width: min(100%,8rem); }
+.teacher-group-tabs { margin-top: .7rem; flex-wrap: wrap; }
+@media (max-width: 1160px) {
+  .teacher-notice-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (max-width: 760px) {
+  .teacher-month { display: none; }
+  .teacher-agenda { display: block; }
+  .attendance-week { display: none; }
+  .attendance-single { display: block; }
+  .attendance-navigation > label { flex: 1 1 100%; }
+  .attendance-students {
+    list-style: none;
+    margin: 0;
+    padding: 0 .65rem;
+    border: 1px solid var(--ist-color-border);
+    border-radius: .85rem;
+  }
+  .attendance-students li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(8rem, 46%);
+    align-items: center;
+    gap: .65rem;
+    padding-block: .6rem;
+  }
+  .attendance-students li + li { border-block-start: 1px solid var(--ist-color-border); }
+  .attendance-students strong { font-size: .9rem; overflow-wrap: anywhere; }
+  .attendance-students :is(.attendance-mark, .attendance-readonly) { font-size: .85rem; min-inline-size: 0; }
+  .teacher-notice-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .55rem; }
+  .teacher-notice { min-height: 9.75rem; }
+  .teacher-notice-excerpt { -webkit-line-clamp: 2; }
+}
+
+.calendar-toolbar { align-items: center; }
+.calendar-title { flex: 1; margin: 0; min-width: 8rem; }
+.calendar-zone { margin: 0 0 .65rem; }
+.calendar-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem .85rem;
+  margin-block-end: .8rem;
+  padding: .75rem .9rem;
+  background: var(--ist-color-surface-subtle);
+  border-radius: .85rem;
+  overflow-wrap: anywhere;
+}
+.calendar-selection p { margin-block: .18rem 0; color: var(--ist-color-text-muted); font-size: .86rem; }
+.calendar-selection time { font-variant-numeric: tabular-nums; }
+.calendar-selection-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.calendar-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; }
+.calendar-modes {
+  display: flex; gap: .15rem; padding: .2rem; background: var(--ist-color-surface-subtle);
+  border-radius: var(--ist-radius-pill);
+}
+.calendar-modes a {
+  display: grid; place-items: center; min-height: 2.55rem; padding-inline: .85rem;
+  border-radius: var(--ist-radius-pill); text-decoration: none; color: var(--ist-color-text);
+  font-weight: 700;
+}
+.calendar-modes a[aria-current] { background: var(--ist-color-brand); color: var(--ist-color-on-brand); }
+.calendar-modes a:not([aria-current]):hover { background: var(--ist-color-nav-active); }
+
+.calendar-week {
+  --calendar-columns: 3.5rem repeat(7,minmax(0,1fr));
+  --calendar-hour: 3.6rem;
+  max-height: min(60vh, 41rem);
+  overflow: auto;
+  border: 1px solid var(--ist-color-border);
+  border-radius: .85rem;
+  background: var(--ist-color-surface);
+  scrollbar-gutter: stable;
+  scroll-padding-block-start: 4rem;
+}
+.calendar-week-head, .calendar-week-body { display: grid; grid-template-columns: var(--calendar-columns); }
+.calendar-week-head {
+  position: sticky; top: 0; z-index: 3;
+  background: var(--ist-color-surface); border-bottom: 1px solid var(--ist-color-border);
+}
+.calendar-week-head > :first-child { align-self: end; padding: .25rem; text-align: center; color: var(--ist-color-text-muted); font-size: .75rem; }
+.calendar-week-head > div { display: grid; justify-items: center; gap: .08rem; padding: .35rem .15rem; border-inline-start: 1px solid var(--ist-color-border); }
+.calendar-week-head > div span { font-weight: 700; font-size: .78rem; color: var(--ist-color-text-muted); }
+.calendar-week-head time { display: grid; place-items: center; width: 1.85rem; aspect-ratio: 1; border-radius: 50%; font-weight: 700; }
+.calendar-week-head [data-today="true"] time { background: var(--ist-color-brand); color: var(--ist-color-on-brand); }
+.calendar-hours { display: grid; align-content: start; text-align: center; color: var(--ist-color-text-muted); }
+.calendar-hours span { height: var(--calendar-hour); padding-top: .22rem; font-size: .75rem; font-variant-numeric: tabular-nums; }
+.calendar-day-track {
+  position: relative;
+  border-inline-start: 1px solid var(--ist-color-border);
+  background-image: repeating-linear-gradient(to bottom, var(--ist-color-border) 0 1px, transparent 1px var(--calendar-hour));
+}
+.calendar-day-track[data-today="true"] { background-color: color-mix(in srgb, var(--ist-color-nav-active) 40%, transparent); }
+.calendar-now {
+  position: absolute; z-index: 2; pointer-events: none; inset-inline: 0; height: 2px;
+  background: var(--ist-color-brand);
+}
+.calendar-now::before {
+  content: ""; position: absolute; width: .4rem; height: .4rem; inset-inline-start: 0; top: -.14rem;
+  border-radius: 50%; background: inherit;
+}
+.teacher-event.is-timed {
+  position: absolute; display: flex; flex-direction: column; justify-content: flex-start;
+  gap: .11rem; margin: 0; min-block-size: 0; overflow: hidden;
+  border-radius: .45rem; padding: .22rem .3rem; white-space: nowrap;
+  transition: filter var(--ist-motion-fast), box-shadow var(--ist-motion-normal);
+}
+.teacher-event.is-timed > :is(strong,small,span) { overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; }
+.teacher-event.is-timed[data-compact="true"] { display: block; padding-block: .1rem; }
+.teacher-event.is-timed[data-compact="true"] span { margin-inline-end: .35rem; }
+.teacher-event.is-timed[data-compact="true"] small { display: none; }
+.calendar-event-time { font-variant-numeric: tabular-nums; font-weight: 700; }
+.teacher-event[data-status="cancelled"] strong { text-decoration: line-through; }
+.teacher-event:hover { filter: saturate(1.25); }
+.teacher-event[aria-current="true"] { box-shadow: inset 0 0 0 1px var(--ist-color-brand); }
+.teacher-event:focus-visible { z-index: 2; outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .calendar-day-track .teacher-event { animation: teacher-calendar-in var(--ist-motion-reveal) var(--ist-ease-standard); }
+  @keyframes teacher-calendar-in { from { opacity: 0; } to { opacity: 1; } }
+}
+@media (max-width: 760px) {
+  .calendar-week { display: none; }
+  .calendar-controls { width: 100%; }
+  .calendar-toolbar .calendar-title { flex-basis: min(10rem, 100%); }
+}

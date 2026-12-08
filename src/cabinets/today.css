@@ -1,0 +1,166 @@
+.today-workbook {
+  --campus-purple: var(--ist-color-brand);
+  --campus-ink: var(--ist-color-text);
+  --campus-muted: var(--ist-color-text-muted);
+  --campus-line: var(--ist-color-border);
+  --campus-lilac: #eceaff;
+  min-width: 0;
+  color: var(--campus-ink);
+  container-type: inline-size;
+}
+.today-workbook :is(h1,h2,h3,p,a,span,strong) {overflow-wrap:anywhere}
+.today-workbook time {font-variant-numeric:tabular-nums}
+.today-masthead,.today-section-head,.today-calendar-heading,.today-focus-meta {display:flex;align-items:center;justify-content:space-between;gap:.75rem}
+.today-masthead {margin-bottom:1.5rem;align-items:end}
+.today-workbook .today-masthead h1 {font:800 clamp(2.5rem,4.6vw,4rem)/1 var(--campus-display,system-ui);letter-spacing:-.045em;margin:0}
+.today-date {margin:.5rem 0 0;color:var(--campus-muted);font-size:.93rem}
+.today-date::first-letter,.today-calendar-slot::first-letter {text-transform:uppercase}
+.today-group {color:var(--campus-ink);text-decoration:none;border-left:3px solid #a497ff;padding-left:.75rem;display:grid;font-size:.85rem;line-height:1.55}
+.today-group span {color:var(--campus-muted)}
+.today-group:hover strong {text-decoration:underline}
+.today-spread,.today-index {display:grid;grid-template-columns:minmax(0,1.9fr) minmax(220px,1fr);gap:clamp(1rem,2vw,1.8rem)}
+.today-focus {position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:start;min-height:17.4rem;padding:clamp(1.5rem,2.4vw,2.4rem);border-radius:1rem;background:var(--campus-purple);color:white}
+.today-focus > :not(.today-sculpture) {max-width:70%}
+.today-focus-meta {flex-wrap:wrap;justify-content:start;gap:.55rem}
+.today-kicker {display:inline-flex;align-items:center;gap:.55rem;color:#fff;font-weight:650;font-size:.85rem}
+.today-kicker::before {content:'';width:8px;height:8px;border-radius:50%;background:#ffae56}
+.today-status {background:white;color:var(--campus-ink);padding:.1rem .45rem;border-radius:.28rem;font-size:.78rem;font-weight:700}
+.today-workbook .today-focus h2 {color:white;font:800 clamp(2.1rem,3.6vw,3.25rem)/1.06 var(--campus-display,system-ui);letter-spacing:-.042em;margin:.9rem 0 .7rem;text-wrap:initial}
+.today-instruction {margin:0;line-height:1.5;font-size:1rem;color:#f3efff;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.today-due {font-size:.84rem;color:#f5efff;margin:.9rem 0 0}
+.today-due.is-overdue {font-weight:700}
+.today-focus-actions {display:flex;align-items:center;flex-wrap:wrap;gap:.75rem;padding-top:1.35rem;margin-top:auto}
+.today-workbook .today-focus .today-primary {background:#ffab53;border:1px solid #ffab53;color:#20122c;gap:1.4rem;border-radius:.5rem;font-weight:730}
+.today-workbook .today-focus .today-primary:hover {background:#ffc283}
+.today-focus :focus-visible {outline:3px solid white;outline-offset:3px}
+.today-arrow {font:1.15em/1 system-ui,sans-serif}
+.today-link,.today-calendar-heading a,.today-section-head > a {display:inline-flex;align-items:center;min-height:44px;gap:.45rem;font-size:.875rem;font-weight:650;color:#4428d6;text-decoration:none}
+.today-focus .today-link {color:white;text-decoration:underline}
+.today-link:hover,.today-section-head > a:hover {text-decoration:underline}
+.today-calendar {position:relative;display:flex;flex-direction:column;padding:1rem clamp(1.15rem,1.8vw,1.65rem) 1.4rem;min-width:0;border-radius:.9rem;background:white;border:1px solid var(--campus-line)}
+.today-calendar-heading {padding-bottom:.35rem;border-bottom:1px solid var(--campus-line)}
+.today-workbook .today-calendar-heading h2 {font-size:1.1rem;line-height:1.25;letter-spacing:-.025em;margin:0}
+.today-calendar-heading > a,.today-section-head > a:has(> .today-arrow:only-child) {justify-content:center;min-width:44px}
+.today-calendar-date {display:flex;align-items:center;gap:.9rem;margin:1.15rem 0 .8rem}
+.today-calendar-number {font:750 clamp(2.7rem,4.5vw,4.6rem)/1 var(--campus-display,system-ui);color:#4c31dc;letter-spacing:-.05em}
+.today-calendar-date p {display:grid;line-height:1.45;font-weight:700}
+.today-calendar-date small,.today-calendar-context,.today-calendar-slot {color:var(--campus-muted);font-size:.87rem;font-weight:450}
+.today-calendar-slot {margin:1rem 0 .6rem}
+.today-workbook .today-calendar h3 {margin:auto 0 0;font:750 1.23rem/1.2 var(--campus-display,system-ui);letter-spacing:-.025em}
+.today-calendar-context {margin:.32rem 0 0}
+.today-index {align-items:start;margin-top:clamp(1.4rem,2.5vw,2.4rem)}
+.today-section-head {padding-bottom:.45rem}
+.today-workbook .today-section-head h2 {font:750 clamp(1.3rem,1.9vw,1.6rem)/1.18 var(--campus-display,system-ui);margin:0;letter-spacing:-.035em}
+.today-section-head > a {flex-shrink:0}
+.today-materials {margin:0;padding:0;list-style:none;border-radius:.65rem;background:white;border:1px solid var(--campus-line)}
+.today-materials li+li {border-top:1px solid var(--campus-line)}
+.today-materials a {display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto auto;gap:clamp(.55rem,1.4vw,1.35rem);padding:.9rem clamp(.65rem,1.4vw,1.25rem);text-decoration:none;scroll-margin-block:12px 80px}
+.today-materials a:hover strong {color:#4428d6;text-decoration:underline;text-underline-offset:.18em}
+.today-materials time,.today-materials .today-arrow {color:var(--campus-muted);font-size:.85rem}
+.today-material-copy {display:grid;gap:.1rem;line-height:1.35}
+.today-material-copy small {color:#5449a1;font-size:.79rem}
+.today-file {display:grid;place-items:center;width:38px;height:42px;background:var(--campus-lilac);color:#5544be;border-radius:.5rem}
+.today-file i {position:relative;width:17px;height:21px;border:1.5px solid currentColor;border-radius:1px;transform:rotate(-6deg)}
+.today-file i::before,.today-file i::after {content:'';position:absolute;left:3px;height:1px;background:currentColor}
+.today-file i::before {top:7px;width:9px}.today-file i::after {top:11px;width:6px}
+.today-news article {padding:.95rem 0;border-top:1px solid var(--campus-line)}
+.today-news time {color:var(--campus-muted);font-size:.8rem}
+.today-workbook .today-news h3 {font-size:1.02rem;line-height:1.4;margin:.25rem 0}
+.today-news p {font-size:.92rem;color:var(--campus-muted);white-space:pre-line}
+.today-wallet {padding:.85rem 1rem;background:#eeedfb;border-radius:.6rem;display:flex;align-items:center;flex-wrap:wrap;gap:.55rem;text-decoration:none;font-size:.88rem;min-height:44px}
+.today-wallet strong {margin-left:auto;color:#382396}.today-wallet:hover strong {text-decoration:underline}
+@container (max-width:800px) and (min-width:661px) {
+  .today-focus {padding:1.3rem}
+  .today-focus > :not(.today-sculpture) {max-width:100%}
+  .today-focus .today-focus-meta,.today-focus h2 {max-width:78%}
+}
+@container (max-width:660px) {
+  .today-masthead {align-items:center;gap:.8rem;margin-bottom:1.1rem}
+  .today-spread,.today-index {grid-template-columns:minmax(0,1fr);gap:1rem}
+  .today-focus {min-height:0;padding:1.35rem}
+  .today-focus > :not(.today-sculpture) {max-width:100%}
+  .today-focus .today-focus-meta,.today-workbook .today-focus h2 {max-width:calc(100% - 5rem)}
+  .today-workbook .today-focus h2 {font-size:clamp(1.9rem,7vw,2.8rem)}
+  .today-focus-actions {padding-top:1rem}
+  .today-calendar {display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 1.1rem;padding:.5rem 1rem 1rem}
+  .today-calendar-heading {grid-column:1/-1;margin-bottom:.7rem}
+  .today-calendar-date {grid-row:2/4;align-self:center;gap:.5rem;margin:0}
+  .today-calendar-number {font-size:2.5rem}
+  .today-calendar h3 {align-self:end}
+  .today-calendar-context {grid-column:2}
+  .today-calendar:has(.today-calendar-slot) {display:flex}
+  .today-section-head > a {font-size:.83rem}
+}
+@container (max-width:395px) {
+  .today-group {max-width:45%;font-size:.75rem;line-height:1.35}
+  .today-group span {display:none}
+  .today-date {font-size:.82rem}
+  .today-focus {padding:1.15rem}
+  .today-materials a {grid-template-columns:auto minmax(0,1fr) auto}
+  .today-materials .today-arrow {display:none}
+  .today-calendar {column-gap:.85rem}
+  .today-calendar-date {gap:.45rem}
+}
+
+.today-focus {
+  background: var(--ist-color-nav-active);
+  color: var(--campus-night);
+  border: 1px solid var(--ist-color-border);
+  border-radius: 1.6rem;
+}
+.today-sculpture {
+  position: absolute;
+  z-index: -1;
+  right: -.6%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 43%;
+  height: auto;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  mask-image: linear-gradient(to right, transparent, black 10% 90%, transparent), linear-gradient(to bottom, transparent, black 10% 86%, transparent);
+  mask-composite: intersect;
+}
+.today-focus > :not(.today-sculpture) { max-width: 59%; }
+.today-kicker { color: var(--ist-color-accent); }
+.today-kicker::before { background: var(--campus-warm); }
+.today-workbook .today-focus h2 {
+  color: var(--campus-night);
+  font-family: var(--ist-font-family);
+  font-size: clamp(1.8rem,3.1vw,2.8rem);
+  line-height: 1.11;
+}
+.today-instruction,.today-due { color: var(--ist-color-text-muted); }
+.today-workbook .today-focus .today-primary { color: white; background: var(--ist-color-brand); border-color: transparent; border-radius: 999px; }
+.today-workbook .today-focus .today-primary:hover { background: var(--ist-color-brand-hover); }
+.today-focus .today-link { color: var(--ist-color-brand-hover); }
+.today-focus :focus-visible { outline-color: var(--ist-color-focus); }
+.today-calendar,.today-materials { border-radius: 1.3rem; box-shadow: var(--ws-shadow); }
+.today-file { background: var(--ist-color-surface-subtle); color: var(--ist-color-accent); border-radius: .8rem; }
+.today-wallet { background: var(--ist-color-surface-subtle); border-radius: 1rem; }
+@container (max-width:660px) {
+  .today-sculpture { width: min(31%,9.5rem); right: .35rem; top: .6rem; transform: none; }
+  .today-focus > :not(.today-sculpture) { max-width: 100%; }
+  .today-focus .today-focus-meta,.today-workbook .today-focus h2 { max-width: 67%; }
+  .today-instruction { padding-right: min(22%,5rem); }
+}
+
+.today-workbook .today-lesson-time { margin: 0 0 .4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.today-lesson-time::first-letter { text-transform: uppercase; }
+.today-workbook .today-preparation h3 { align-self: start; margin: 1rem 0 .25rem; }
+.today-preparation .today-title-link { color: inherit; }
+.today-latest-feedback { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .today-calendar.today-preparation { display: flex; }
+  .today-workbook .today-preparation h3 { margin-top: .4rem; }
+  .today-preparation .today-calendar-context { margin-top: .3rem; }
+}
+
+@keyframes today-arrive {
+  from { transform: translateY(4px); }
+  to { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ws-content .today-workbook :is(.today-spread, .today-index) { animation-name: today-arrive; }
+}
