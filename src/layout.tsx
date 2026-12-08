@@ -32,17 +32,15 @@ const publicSections = [
 ] as const
 
 export function PublicPage({ title, children, home = false }: { title: string; children: ReactNode; home?: boolean }) {
-  const { search } = useLocation()
-  const section = new URLSearchParams(search).get('section')
-  return <div className="public-campus">
+  return <div className={'public-campus' + (home ? ' public-campus-home' : '')}>
     <header className="public-header">
       <div className="container public-header-inner">
         <Brand />
-        <nav className="public-sections" aria-label="Разделы главной страницы">
-          {publicSections.map(([id, label, icon]) => <Link key={id} to={'/?section=' + id} aria-current={home && section === id ? 'location' : undefined}>
+        {!home && <nav className="public-sections" aria-label="Разделы главной страницы">
+          {publicSections.map(([id, label, icon]) => <Link key={id} to={'/?section=' + id}>
             <WorkshopIcon name={icon} />{label}
           </Link>)}
-        </nav>
+        </nav>}
         {home
           ? <Link className="public-header-action" to="/login"><WorkshopIcon name="profile"/>Личный кабинет</Link>
           : <Link className="public-header-action" to="/"><WorkshopIcon name="today"/>На главную</Link>}

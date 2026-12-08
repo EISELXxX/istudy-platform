@@ -1,6 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { PublicPage } from './layout'
+import { IdpMeeting, StudentResults, usePublicShowcase } from './PublicShowcase'
+import { useLandingMotion } from './landing-navigation'
 import sculpture from './assets/signal-sculpture.jpg'
 import { WorkshopIcon } from './cabinets/WorkshopIcon'
 import { moneyLabel } from './cabinets/billing'
@@ -37,11 +39,15 @@ const questions = [
   ['Что в этой версии демонстрационное?', 'Тарифы, расписание и учебные профили вымышлены. Форма пробного урока показывает пример записи без отправки заявки.'],
 ]
 
-const sectionNames = ['course', 'steps', 'prices', 'branches', 'opportunities', 'faq', 'trial']
+const sectionNames = ['course', 'steps', 'companion', 'results', 'prices', 'branches', 'idp', 'speakers', 'opportunities', 'faq', 'trial']
 
 export function Home() {
   const { key, search } = useLocation()
   const [content, setContent] = useState(publicDefaults)
+  const landing = useRef<HTMLDivElement>(null)
+  const showcase = usePublicShowcase()
+  const hasShowcase = showcase !== null
+  const nextSection = useLandingMotion(landing, hasShowcase)
 
   useEffect(() => {
     let current = true
@@ -59,15 +65,25 @@ export function Home() {
       window.scrollTo(0, 0)
       return
     }
-    if (!sectionNames.includes(sectionName)) return
-    const section = document.getElementById(sectionName)
-    section?.focus({ preventScroll: true })
-    section?.scrollIntoView({ block: 'start' })
   }, [key, sectionName])
+
+  useEffect(() => {
+    if (!sectionName || !sectionNames.includes(sectionName)) return
+    const section = document.getElementById(sectionName)
+    if (!section) return
+    const frame = requestAnimationFrame(() => {
+      section.focus({ preventScroll: true })
+      section.scrollIntoView({
+        block: 'start',
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [key, sectionName, hasShowcase])
 
   return (
     <PublicPage title="Подготовка к IELTS" home>
-      <div className="campus-home">
+      <div className="campus-home" ref={landing}>
         <section className="campus-hero" aria-labelledby="hero-title">
           <div className="container campus-hero-grid">
             <div className="campus-hero-copy">
@@ -112,7 +128,7 @@ export function Home() {
             ))}
           </ol>
         </section>
-        <section className="container landing-section landing-companion-section" aria-labelledby="companion-title">
+        <section className="container landing-section landing-companion-section" id="companion" tabIndex={-1} aria-labelledby="companion-title">
           <div className="landing-companion">
             <div className="landing-companion-copy">
               <h2 id="companion-title">Хороший урок продолжается здесь.</h2>
@@ -129,6 +145,7 @@ export function Home() {
             </ul>
           </div>
         </section>
+        <StudentResults data={showcase} />
         <section className="course-section" id="prices" tabIndex={-1} aria-labelledby="prices-title">
           <div className="container landing-section">
             <div className="landing-section-title">
@@ -165,6 +182,7 @@ export function Home() {
           </ul>
           {content.contacts && <p className="director-copy">{content.contacts}</p>}
         </section>
+        <IdpMeeting data={showcase} />
         <section className="container landing-section" id="opportunities" tabIndex={-1} aria-labelledby="opportunities-title">
           <h2 id="opportunities-title">Встречи и стажировки</h2>
           <div className="landing-resources">
@@ -191,6 +209,11 @@ export function Home() {
           </div>
         </section>
         <TrialSignup courses={content.courses} branches={content.branches} />
+        {nextSection && <Link className="landing-next" to={'/?section=' + nextSection.id} aria-label={'К разделу «' + nextSection.label + '»'}>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 5v13m-5-5 5 5 5-5" />
+          </svg>
+        </Link>}
       </div>
     </PublicPage>
   )

@@ -11,3 +11,6 @@ test-results/
 *.pem
 *.key
 *.pfx
+
+# Opt-in local demo media stays out of Git and production assets.
+/local-showcase/

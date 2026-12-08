@@ -174,12 +174,74 @@
   transition-duration: var(--ist-motion-fast);
 }
 
+
+.public-campus-home .public-header-inner {
+  justify-content: space-between;
+}
+
+.landing-next {
+  position: fixed;
+  z-index: 5;
+  inset-inline-end: max(clamp(1rem, 3.4vw, 3.25rem), env(safe-area-inset-right));
+  inset-block-end: max(clamp(.9rem, 3vh, 1.8rem), env(safe-area-inset-bottom));
+  display: grid;
+  width: clamp(2.85rem, 4vw, 3.5rem);
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid var(--ist-color-border);
+  border-radius: 50%;
+  background: var(--ist-color-surface);
+  color: var(--ist-color-brand);
+  box-shadow: 0 .45rem 1.5rem rgb(33 20 94 / .16);
+  text-decoration: none;
+}
+.landing-next svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+.landing-next:focus-visible {
+  outline: 2px solid var(--ist-color-brand);
+  outline-offset: 4px;
+}
+
+@media (hover: hover) {
+  .landing-next:hover {
+    background: var(--ist-color-brand);
+    border-color: var(--ist-color-brand);
+    color: white;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .campus-home .campus-hero-copy > * {
+    animation: campus-copy-open 600ms var(--ist-ease-standard) backwards;
+  }
+  .campus-home .campus-hero h1 { animation-delay: 60ms; }
+  .campus-home .campus-lead { animation-delay: 115ms; }
+  .campus-home .campus-actions { animation-delay: 165ms; }
+  .campus-home .campus-hero-note { animation-delay: 210ms; }
   .campus-home .hero-sculpture {
-    animation: campus-art-open 360ms var(--ist-ease-standard) 40ms backwards;
+    animation: campus-art-open 780ms var(--ist-ease-standard) 55ms backwards;
+  }
+  .landing-next {
+    animation: campus-copy-open 500ms var(--ist-ease-standard) 180ms backwards;
+    transition: background 200ms, border-color 200ms, color 200ms, translate 260ms var(--ist-ease-standard);
+  }
+  .campus-home :is(.landing-price, .landing-branch, .landing-resources > a) {
+    transition: translate 260ms var(--ist-ease-standard), box-shadow 260ms var(--ist-ease-standard);
+  }
+  @media (hover: hover) {
+    .landing-next:hover { translate: 0 3px; }
+    .campus-home :is(.landing-price, .landing-branch, .landing-resources > a):hover {
+      translate: 0 -3px;
+      box-shadow: 0 .55rem 1.25rem rgb(33 20 94 / .09);
+    }
+  }
+  @keyframes campus-copy-open {
+    from { opacity: .65; transform: translateY(13px); }
   }
   @keyframes campus-art-open {
-    from { opacity: .65; transform: scale(1.025); }
+    from { opacity: .65; transform: scale(1.05); }
   }
 }
 @media (prefers-reduced-motion: reduce) {
